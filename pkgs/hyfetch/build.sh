@@ -24,6 +24,7 @@ r('scripts/neowofetch',
   ('        sh|ash|dash|es) ;;', '        sh|csh|ash|dash|es) ;;'),
   # the kernel took the Mac's clock, which is local time, for UTC
   ('            boot=${boot/,*}\n', '            boot=${boot/,*}\n            [[ $kernel_name = machten ]] && boot=$(date -d "$(date -u -d "@$boot" "+%F %T")" +%s)\n'),
+  ('            has kiss       && tot kiss l\n', '            has mihari     && dir "/usr/local/var/pkg/*.json"\n            has kiss       && tot kiss l\n'),
   ('get_resolution() {\n', 'get_resolution() {\n    [[ $kernel_name = machten ]] && { resolution=$(macinfo screen); return; }\n'),
   ('        "Minix"*)\n', '        "Power MachTen"*)\n            set_colors 4 5\n            read -rd \'\' ascii_data <<\'EOF\'\n' + art + 'EOF\n        ;;\n\n        "Minix"*)\n'))
 P
