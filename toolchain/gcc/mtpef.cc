@@ -68,14 +68,14 @@ int main(int argc, char **argv)
 	if (align < 4 || align > 12) align = align > 12 ? 12 : 4;
 	// a program with a huge array in a function runs off its stack into somebody else's memory: look at every
 	// function's frame (stwu 1,-n(1), or stwux 1,1,x with x loaded just before) and leave 256 KB on top of the biggest
-	uint32_t big = 0; int32_t reg[32] = {0}; int age[32]; for (int i = 0; i < 32; i++) age[i] = 99;
+	uint32_t big = 0; int32_t reg[32] = {0}; int age[32]; for (int i = 0; i < 32; i++) age[i] = 99;  // 40 registers can be saved in between
 	for (uint32_t i = 0; i + 4 <= sz[0]; i += 4) {
 		uint32_t w = g4(d + at[0] + i), rd = w >> 21 & 31, ra = w >> 16 & 31; int32_t n = 0;
 		for (int k = 0; k < 32; k++) if (age[k] < 99) age[k]++;
 		if ((w & 0xfc1f0000) == 0x3c000000) { reg[rd] = (int32_t)(w << 16); age[rd] = 0; }  // lis
-		else if (w >> 26 == 24 && age[rd] < 16) { reg[ra] = reg[rd] | (int32_t)(w & 0xffff); age[ra] = 0; }  // ori
+		else if (w >> 26 == 24 && age[rd] < 64) { reg[ra] = reg[rd] | (int32_t)(w & 0xffff); age[ra] = 0; }  // ori
 		else if ((w & 0xffff0000) == 0x94210000) n = -(int32_t)(int16_t)w;
-		else if ((w & 0xffff07ff) == 0x7c21016e && age[w >> 11 & 31] < 16) n = -reg[w >> 11 & 31];
+		else if ((w & 0xffff07ff) == 0x7c21016e && age[w >> 11 & 31] < 64) n = -reg[w >> 11 & 31];
 		if (n > 0 && n < 0x4000000 && (uint32_t)n > big) big = n;
 	}
 	if (big > 16384 && stack < big + 262144) stack = (big + 262144 + 4095) & ~4095u;

@@ -1,0 +1,227 @@
+#!/opt/saner/bin/python3.15
+"""The package manager for /opt/saner on Power MachTen.
+
+	mihari update                 read the list of packages again
+	mihari search [WORD]          what there is
+	mihari install NAME...        install, with everything it needs (a .tgz file works too)
+	mihari upgrade [NAME...]      newer versions of what is installed
+	mihari remove NAME...
+	mihari list                   what is installed
+	mihari info NAME
+	mihari files NAME
+	mihari owns FILE              which package a file belongs to
+	mihari check [NAME...]        are all files still what they were
+
+-y doesn't ask. MachTen's own programs are never touched, everything stays in /opt/saner."""
+import sys, os
+ME = os.path.basename(sys.argv[0]) if sys.argv else 'mihari'
+P = os.environ.get('SANER_PREFIX', '/opt/saner')
+DB = P + '/var/pkg'; CACHE = P + '/var/cache'
+URL = 'https://github.com/noas-slopware/machten/releases/download/packages'
+import json, hashlib
+
+def die(s): sys.exit(f'{ME}: {s}')
+def sha(f):
+    h = hashlib.sha256()
+    with open(f, 'rb') as i:
+        while b := i.read(65536): h.update(b)
+    return h.hexdigest()
+def size(n): return f'{n / 1048576:.1f} MB' if n >= 1048576 else f'{(n + 1023) // 1024} KB'
+def path(f):  # nothing in a package may leave /opt/saner
+    if f.startswith('/') or '..' in f.split('/'): die(f'bad file name in the package: {f}')
+    return f'{P}/{f}'
+
+def installed():
+    r = {}
+    if os.path.isdir(DB):
+        for f in sorted(os.listdir(DB)):
+            if f.endswith('.json'):
+                with open(f'{DB}/{f}', encoding='utf-8') as i: m = json.load(i)
+                r[m['name']] = m
+    return r
+def source():
+    try:
+        with open(P + '/etc/packages.url') as i: return i.read().split()[0].rstrip('/')
+    except (OSError, IndexError): return URL
+def fetch(name, to, want=None, total=0):
+    import urllib.request, urllib.error
+    u = source() + '/' + name; os.makedirs(os.path.dirname(to), exist_ok=True); tmp = to + '.part'; tty = sys.stdout.isatty() and total > 500000
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'saner-machten/1'}), timeout=60) as i, open(tmp, 'wb') as o:
+            n = 0
+            while b := i.read(65536):
+                o.write(b); n += len(b)
+                if tty: print(f'\r{name} {n * 100 // total}%', end='', flush=True)
+        if tty: print('\r' + ' ' * (len(name) + 6) + '\r', end='')
+    except (urllib.error.URLError, OSError) as e: die(f'{u}: {getattr(e, "reason", e)}')
+    if want and sha(tmp) != want: os.unlink(tmp); die(f'{name} arrived damaged, nothing changed. Try again')
+    os.replace(tmp, to)
+def index(new=False):
+    f = CACHE + '/index.json'
+    if new or not os.path.exists(f):
+        root(); fetch('index.json', f)
+    with open(f, encoding='utf-8') as i: return json.load(i)['packages']
+def root():
+    if not os.access(P, os.W_OK): die('only root can do this')
+def newer(a, b):  # is version a newer than b
+    import re
+    k = lambda v: [(1, int(x), '') if x.isdigit() else (0, 0, x) for x in re.findall(r'\d+|[a-z]+', v)]
+    return k(a) > k(b)
+def ask(q):
+    if YES: return
+    try: a = input(q + ' [Y/n] ')
+    except EOFError: a = 'n'
+    if a.strip().lower() not in ('', 'y', 'yes'): sys.exit(1)
+
+def unpack(tgz, have):
+    """Put one package in place. Files are written under a new name and checked before the first one is swapped in."""
+    import tarfile, subprocess
+    with tarfile.open(tgz, 'r|gz') as t:
+        first = t.next()
+        if not first or first.name != '.PKG.json': die(f'{tgz} is not a package')
+        m = json.load(t.extractfile(first)); name = m['name']; old = have.get(name)
+        for o in have.values():
+            if o['name'] != name and (both := set(o['files']) & set(m['files'])): die(f'{name} and {o["name"]} both have {sorted(both)[0]}')
+        todo = []; dirs = set()
+        try:
+            for e in t:
+                f = path(e.name); want = m['files'].get(e.name)
+                if want is None: die(f'{e.name} is not in the list of the package')
+                if (d := os.path.dirname(f)) not in dirs: os.makedirs(d, exist_ok=True); dirs.add(d)
+                n = f + '.new~'
+                if os.path.lexists(n): os.unlink(n)
+                if e.issym():
+                    if want != '>' + e.linkname: die(f'{e.name} is damaged')
+                    os.symlink(e.linkname, n)
+                elif e.isreg():
+                    h = hashlib.sha256()
+                    with t.extractfile(e) as i, open(n, 'wb') as o:
+                        while b := i.read(65536): h.update(b); o.write(b)
+                    todo.append((n, f, e.name))
+                    if h.hexdigest() != want or sha(n) != want: die(f'{e.name} is damaged')
+                    os.chmod(n, e.mode & 0o7755); os.utime(n, (e.mtime, e.mtime)); continue
+                else: die(f'{e.name}: what kind of file is that')
+                todo.append((n, f, e.name))
+            if miss := set(m['files']) - {x[2] for x in todo}: die(f'{sorted(miss)[0]} is missing in {name}')
+        except BaseException:
+            for n, *_ in todo:
+                if os.path.lexists(n): os.unlink(n)
+            raise
+    for n, f, r in todo:
+        # a settings file somebody changed stays, the new one goes next to it
+        if r.startswith('etc/') and os.path.isfile(f) and (h := sha(f)) != m['files'][r] and h != (old or {'files': {}})['files'].get(r):
+            os.replace(n, f + '.new'); print(f'  {f} was changed by you, the new one is {f}.new'); continue
+        os.replace(n, f)
+    os.makedirs(DB, exist_ok=True)
+    with open(f'{DB}/{name}.json~', 'w', encoding='utf-8') as o: json.dump(m, o, ensure_ascii=False)
+    os.replace(f'{DB}/{name}.json~', f'{DB}/{name}.json')
+    if old: drop(old, set(m['files']))
+    have[name] = m
+    for c in m.get('after', []):
+        print('  ' + m.get('says', 'finishing')); sys.stdout.flush()
+        if subprocess.run([x.replace('@P@', P) for x in c], stdout=subprocess.DEVNULL).returncode: print(f'  THAT FAILED: {" ".join(c)}')
+def drop(m, keep=()):
+    dirs = set()
+    for r, h in m['files'].items():
+        if r in keep: continue
+        f = path(r)
+        if r.startswith('etc/') and os.path.isfile(f) and sha(f) != h: print(f'  kept {f}, you changed it'); continue
+        try: os.unlink(f)
+        except FileNotFoundError: pass
+        dirs.add(os.path.dirname(f))
+    if not keep:
+        import shutil
+        for r in m.get('makes', []):
+            f = path(r)
+            if os.path.isdir(f): shutil.rmtree(f)
+            elif os.path.lexists(f): os.unlink(f)
+            dirs.add(os.path.dirname(f))
+    for d in sorted(dirs, key=len, reverse=True):
+        while d != P and d.startswith(P + '/') and os.path.isdir(d) and not os.listdir(d): os.rmdir(d); d = os.path.dirname(d)
+
+def plan(names, idx, have):
+    out = []; seen = set()
+    def add(n, by=None):
+        if n in seen: return
+        seen.add(n)
+        if n not in idx:
+            if by and n in have: return
+            die(f'no package called {n}' + (f', which {by} needs' if by else f'. Try: {ME} search'))
+        for d in idx[n].get('needs', []):
+            if d not in have: add(d, n)
+        out.append(n)
+    for n in names: add(n)
+    return out
+def put(names, idx, have):
+    if not names: print('nothing to do'); return
+    get = sum(idx[n]['size'] for n in names); grow = sum(idx[n]['installed'] - have.get(n, {}).get('installed', 0) for n in names)
+    print('\n'.join(f'  {n} {have[n]["version"] + " -> " if n in have else ""}{idx[n]["version"]}' for n in names))
+    need = max(idx[n]['installed'] for n in names) + max(grow, 0); s = os.statvfs(P) if hasattr(os, 'statvfs') else None
+    if s and s.f_bavail * s.f_frsize < need + get: die(f'not enough room in {P}: this needs {size(need + get)}, {size(s.f_bavail * s.f_frsize)} are free')
+    ask(f'Download {size(get)}, {"use" if grow >= 0 else "free"} {size(abs(grow))} on disk?')
+    for n in names: fetch(idx[n]['file'], f'{CACHE}/{idx[n]["file"]}', idx[n]['sha256'], idx[n]['size'])
+    for n in names:
+        print(f'{n} {idx[n]["version"]}', flush=True); unpack(f'{CACHE}/{idx[n]["file"]}', have); os.unlink(f'{CACHE}/{idx[n]["file"]}')
+
+def main(a):
+    global YES
+    YES = '-y' in a; a = [x for x in a if x != '-y']; c = a[0] if a else 'help'; a = a[1:]
+    if c in ('install', 'remove', 'upgrade', 'update'):
+        root(); import fcntl
+        os.makedirs(P + '/var', exist_ok=True); lock = open(P + '/var/lock', 'w')
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: die(f'another {ME} is running')
+    have = installed()
+    if c == 'update':
+        i = index(True); n = [x for x in have if x in i and newer(i[x]['version'], have[x]['version'])]
+        print(f'{len(i)} packages' + (f', newer: {" ".join(n)}' if n else ''))
+    elif c == 'search':
+        for n, m in sorted(index().items()):
+            if not a or all(w.lower() in (n + ' ' + m['about']).lower() for w in a): print(f'{"*" if n in have else " "} {n:12} {m["version"]:14} {m["about"]}')
+    elif c == 'install':
+        if not a: die('install what?')
+        for f in [x for x in a if x.endswith('.tgz')]:
+            if not os.path.exists(f): die(f'{f} is not there')
+            print(os.path.basename(f), flush=True); unpack(f, have)
+        if a := [x for x in a if not x.endswith('.tgz')]:
+            i = index(); put([n for n in plan(a, i, have) if n not in have or newer(i[n]['version'], have[n]['version'])], i, have)
+    elif c == 'upgrade':
+        i = index(True)
+        for n in a: n in have or die(f'{n} is not installed')
+        put([n for n in plan([x for x in a or have if x in i and newer(i[x]['version'], have[x]['version'])], i, have)], i, have)
+    elif c == 'remove':
+        for n in a: n in have or die(f'{n} is not installed')
+        for n in a:
+            if by := [m['name'] for m in have.values() if n in m.get('needs', []) and m['name'] not in a]: die(f'{" ".join(by)} still needs {n}')
+            if have[n].get('stays'): die(f'{n} has to stay, {ME} needs it')
+        if not a: die('remove what?')
+        ask(f'Remove {" ".join(a)}, {size(sum(have[n]["installed"] for n in a))}?')
+        for n in a: drop(have[n]); os.unlink(f'{DB}/{n}.json'); print(f'removed {n}')
+    elif c == 'list':
+        for m in have.values(): print(f'{m["name"]:12} {m["version"]:14} {m["about"]}')
+    elif c == 'info':
+        for n in a:
+            m = have.get(n) or index().get(n) or die(f'no package called {n}')
+            print(f'{n} {m["version"]}{" (installed)" if n in have else ""}\n{m["about"]}\n{m["home"]}\non disk {size(m["installed"])}' + (f', needs {" ".join(m["needs"])}' if m.get('needs') else ''))
+    elif c == 'files':
+        for n in a:
+            for f in (have.get(n) or die(f'{n} is not installed'))['files']: print(f'{P}/{f}')
+    elif c == 'owns':
+        for f in a:
+            r = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(f))), os.path.basename(f))
+            print(f'{f}: ' + next((m['name'] for m in have.values() if r.startswith(P + '/') and r[len(P) + 1:] in m['files']), 'nobody'))
+    elif c == 'check':
+        bad = 0
+        for n in a or have:
+            for r, h in (have.get(n) or die(f'{n} is not installed'))['files'].items():
+                f = path(r)
+                s = 'missing' if not os.path.lexists(f) else ('changed' if ('>' + os.readlink(f) if os.path.islink(f) else sha(f)) != h else '')
+                if s: print(f'{n}: {f} {s}'); bad += 1
+        print('everything is as it was' if not bad else f'{bad} files are not'); sys.exit(bool(bad))
+    else: print(__doc__); sys.exit(c not in ('help', '-h', '--help'))
+
+YES = False
+if __name__ == '__main__':
+    try: main(sys.argv[1:])
+    except KeyboardInterrupt: sys.exit('\nstopped')
+    except BrokenPipeError: os._exit(0)

@@ -8,7 +8,7 @@
 # MachTen's own programs are not touched; only "net" changes one of Tenon's files (the original is kept). /opt is a file on the Mac disk: "MachTen 4.1.4:OPT_FFS".
 # ROOT= is only for tests.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
-R=${ROOT:-}; SZ=${SIZE:-1024000}
+R=${ROOT:-}; SZ=${SIZE:-2048000}
 O=$R/opt/saner; F=/MachTen_Folder/OPT_FFS
 LIB="$R/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries/OTSocketLib"
 die() { echo "setup: $*"; exit 1; }
@@ -89,7 +89,7 @@ if [ ! "$R" ]; then
 	else
 		if [ -d /opt ]; then [ "`ls /opt`" ] && die "/opt exists and has something in it, have a look first"; else mkdir /opt || exit 1; fi
 		if [ ! -f "$F" ]; then
-			echo "making the /opt disk file (500 MB)"
+			echo "making the /opt disk file (1 GB)"
 			[ `df // | awk 'NR==2 {print $(NF-2)+0}'` -gt `expr $SZ + 100000` ] || die "not enough room on the Mac disk"
 			newfsf -s $SZ "//MachTen 4.1.4/OPT_FFS" >/dev/null || die "could not make it"
 		fi
@@ -120,6 +120,12 @@ B=$R/home/root/before-saner2
 if [ -f "$R/usr/local/bin/sshd-start" ]; then
 	keep sshd-start "$R/usr/local/bin/sshd-start"
 	sed 's,^/usr/local/bin/dropbear,/opt/saner/sbin/dropbear,' "$B/sshd-start" > "$R/usr/local/bin/sshd-start"
+fi
+# the compiler links against Tenon's own libraries, in a form the GNU linker reads
+T=$O/powerpc-apple-machten4
+if [ ! "$R" -a -x "$O/bin/gcc" ]; then
+	echo "preparing Tenon's libraries for gcc"
+	"$O/bin/python3" "$T/bin/mklibs" /usr "$T/lib" "$O/bin/ar" > "$T/lib/mklibs.log" 2>&1 || echo "THAT FAILED: gcc can compile but not link. See $T/lib/mklibs.log"
 fi
 [ -d "$O.old" ] && rm -r "$O.old"
 sync; echo "done. Log out and back in, or open a new window. To go back: sh setup undo"

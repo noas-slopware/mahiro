@@ -1,0 +1,211 @@
+# What goes into which package, for pkgs/mkrepo.py. The first package whose pattern fits a file gets it (* crosses /).
+# Raise the number after the dash when a package changes and its version doesn't.
+[base]
+version = "2026.12-1"
+about = "Settings, UTF-8 locales, CA certificates, network fix"
+home = "https://github.com/noas-slopware/machten"
+stays = true
+files = ["etc/env.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "README", "sbin/fix-otsocketlib", "sbin/newseed", "share/locale/*", "share/X11/*"]
+[mihari]
+version = "1.0-1"
+about = "This package manager"
+home = "https://github.com/noas-slopware/machten"
+needs = ["base", "python"]
+stays = true
+files = ["bin/mihari"]
+[hyfetch]
+version = "1.99.0-1"
+about = "System info in pride colours, knows MachTen"
+home = "https://github.com/hykilpikonna/hyfetch"
+needs = ["python", "bash", "coreutils", "sed", "gawk", "grep"]
+files = ["bin/hyfetch", "bin/neowofetch", "bin/macinfo", "share/hyfetch/*"]
+[python]
+version = "3.15.3-1"
+about = "Python, no threads"
+home = "https://www.python.org"
+needs = ["base"]
+stays = true
+files = ["bin/python*", "lib/python3.15/*", "man/man1/python*"]
+[gcc]
+version = "16.1.0-1"
+about = "C and C++ compiler that runs on the Mac (C23, C++26)"
+home = "https://gcc.gnu.org"
+needs = ["binutils", "python"]
+after = [["@P@/bin/python3", "@P@/powerpc-apple-machten4/bin/mklibs", "/usr", "@P@/powerpc-apple-machten4/lib", "@P@/bin/ar"]]
+says = "preparing Tenon's libraries for gcc"
+makes = ["powerpc-apple-machten4/lib"]
+files = ["bin/gcc*", "bin/g++", "bin/c++", "bin/cc", "bin/cpp", "bin/lto-dump", "bin/powerpc-apple-machten4-*", "lib/gcc/*", "libexec/gcc/*", "powerpc-apple-machten4/include/*", "powerpc-apple-machten4/lib/*", "powerpc-apple-machten4/bin/mklibs", "powerpc-apple-machten4/bin/mtpef", "man/man1/gcc*", "man/man1/g++*", "man/man1/cpp*", "man/man1/gcov*", "man/man1/lto-dump*", "man/man1/gc-analyze*", "man/man7/*", "share/gcc-*"]
+[binutils]
+version = "2.46-1"
+about = "Assembler, linker, ar, nm, objdump"
+home = "https://sourceware.org/binutils/"
+files = ["bin/addr2line", "bin/ar", "bin/as", "bin/c++filt", "bin/elfedit", "bin/ld*", "bin/nm", "bin/objcopy", "bin/objdump", "bin/ranlib", "bin/readelf", "bin/size", "bin/strings", "bin/strip", "powerpc-apple-machten4/bin/*", "man/man1/addr2line*", "man/man1/ar.1", "man/man1/as.1", "man/man1/c++filt*", "man/man1/dlltool*", "man/man1/elfedit*", "man/man1/ld.1", "man/man1/nm.1", "man/man1/objcopy*", "man/man1/objdump*", "man/man1/ranlib*", "man/man1/readelf*", "man/man1/size*", "man/man1/strings*", "man/man1/strip*", "man/man1/wind*", "lib/libbfd*", "lib/libopcodes*", "lib/libctf*", "lib/libsframe*", "lib/bfd-plugins/*", "include/ansidecl.h", "include/bfd*.h", "include/ctf*.h", "include/diagnostics.h", "include/dis-asm.h", "include/sframe*.h", "include/symcat.h", "include/plugin-api.h", "lib/ldscripts/*", "share/info/as.info*", "share/info/binutils*", "share/info/ctf-spec*", "share/info/ld.info*", "share/info/ldint*", "share/info/sframe*", "powerpc-apple-machten4/*"]
+[openssl]
+version = "3.5.10-1"
+about = "TLS and crypto: the openssl program and libraries"
+home = "https://www.openssl.org"
+needs = ["base"]
+files = ["bin/openssl", "bin/c_rehash", "include/openssl/*", "lib/libssl*", "lib/libcrypto*", "etc/ssl/*"]
+[git]
+version = "2.56.1-1"
+about = "Version control, over ssh and https"
+home = "https://git-scm.com"
+needs = ["base", "dash", "dropbear"]
+files = ["bin/git*", "bin/scalar", "libexec/git-core/*", "share/git-core/*", "share/gitweb/*", "etc/gitconfig", "man/man*/git*", "man/man*/scalar*", "share/perl5/*"]
+[curl]
+version = "8.24.0-1"
+about = "Downloads, checks certificates"
+home = "https://curl.se"
+needs = ["base"]
+files = ["bin/curl", "bin/wcurl", "include/curl/*", "lib/libcurl*", "man/man*/curl*", "man/man*/wcurl*", "man/man3/*url*", "man/man3/CURL*", "man/man3/libcurl*"]
+[mosaic]
+version = "2.7ck13-1"
+about = "NCSA Mosaic with https, PNG and JPEG (X)"
+home = "http://www.floodgap.com/retrotech/machten/mosaic/"
+needs = ["base", "curl"]
+files = ["bin/Mosaic", "share/app-defaults/Mosaic*", "man/man1/[Mm]osaic*", "share/mosaic/*"]
+[lynx]
+version = "2.9.3-1"
+about = "Web browser for the terminal"
+home = "https://lynx.invisible-island.net"
+needs = ["base"]
+files = ["bin/lynx", "etc/lynx*", "man/man1/lynx*", "share/lynx*"]
+[carl]
+version = "2.2-1"
+about = "Tiny TLS downloader from Crypto Ancienne (doesn't check certificates)"
+home = "https://github.com/classilla/cryanc"
+files = ["bin/carl"]
+[httpi]
+version = "1.7.2-1"
+about = "Small web server in Perl, set up with its own configure script"
+home = "https://httpi.floodgap.com"
+needs = ["perl"]
+files = ["share/httpi/*"]
+[dropbear]
+version = "2026.95-1"
+about = "ssh server and client, scp and sftp server"
+home = "https://matt.ucc.asn.au/dropbear/dropbear.html"
+needs = ["base"]
+files = ["bin/dbclient", "bin/dropbear*", "bin/scp", "bin/ssh*", "sbin/dropbear", "libexec/sftp-server", "man/man*/db*", "man/man*/dropbear*", "man/man*/sftp*", "man/man*/scp*"]
+[perl]
+version = "5.6.2-1"
+about = "Perl"
+home = "https://www.perl.org"
+files = ["lib/perl5/*", "bin/perl*", "bin/a2p", "bin/c2ph", "bin/dprofpp", "bin/find2perl", "bin/h2ph", "bin/h2xs", "bin/pl2pm", "bin/pod*", "bin/pstruct", "bin/s2p", "bin/psed", "bin/splain", "man/man3/*::*", "man/man3/[A-Za-y]*", "man/man1/perl*", "man/man1/pod*", "man/man1/a2p*", "man/man1/c2ph*", "man/man1/dprofpp*", "man/man1/find2perl*", "man/man1/h2*", "man/man1/pl2pm*", "man/man1/pstruct*", "man/man1/s2p*", "man/man1/splain*"]
+[tcltk]
+version = "8.6.19-1"
+about = "Tcl and Tk (tclsh, wish)"
+home = "https://www.tcl-lang.org"
+files = ["bin/tclsh*", "bin/wish*", "lib/tcl*", "lib/tk*", "lib/libtcl*", "lib/libtk*", "include/tcl*", "include/tk*", "man/man1/tclsh*", "man/man1/wish*"]
+[xterm]
+version = "415-1"
+about = "Terminal for X: UTF-8, 256 colours, Korean and Japanese"
+home = "https://invisible-island.net/xterm/"
+needs = ["base"]
+files = ["bin/xterm", "bin/uxterm", "bin/koi8rxterm", "bin/resize", "share/app-defaults/*", "share/fonts/*", "man/man1/*xterm*", "man/man1/resize*"]
+[vim]
+version = "9.2.1629-1"
+about = "Vi improved"
+home = "https://www.vim.org"
+files = ["bin/vim*", "bin/ex", "bin/view", "bin/rview", "bin/rvim", "bin/xxd", "share/vim/*", "man/man1/vim*", "man/man1/ex.1", "man/man1/view*", "man/man1/r*vi*", "man/man1/xxd*", "man/man1/evim*"]
+[nano]
+version = "9.4-1"
+about = "Small editor"
+home = "https://www.nano-editor.org"
+files = ["bin/nano", "bin/rnano", "share/nano/*", "share/doc/nano/*", "man/man*/*nano*", "share/info/nano*"]
+[less]
+version = "710-1"
+about = "Pager"
+home = "https://www.greenwoodsoftware.com/less/"
+files = ["bin/less*", "libexec/less*", "man/man*/less*"]
+[tcsh]
+version = "6.24.16-1"
+about = "The C shell, with history and completion"
+home = "https://www.tcsh.org"
+files = ["bin/tcsh", "man/man1/tcsh*"]
+[dash]
+version = "0.5.13.6-1"
+about = "Small, quick POSIX shell"
+home = "http://gondor.apana.org.au/~herbert/dash/"
+files = ["bin/dash", "man/man1/dash*"]
+[bash]
+version = "5.3.20-1"
+about = "GNU shell"
+home = "https://www.gnu.org/software/bash/"
+files = ["bin/bash*", "man/man1/bash*"]
+[make]
+version = "4.4.1-1"
+about = "GNU make"
+home = "https://www.gnu.org/software/make/"
+files = ["bin/make", "include/gnumake.h", "man/man1/make*", "share/info/make*"]
+[sed]
+version = "4.10-1"
+about = "GNU sed"
+home = "https://www.gnu.org/software/sed/"
+files = ["bin/sed", "man/man1/sed*", "share/info/sed*"]
+[grep]
+version = "3.12-1"
+about = "GNU grep"
+home = "https://www.gnu.org/software/grep/"
+files = ["bin/*grep", "man/man1/*grep*", "share/info/grep*"]
+[gawk]
+version = "5.4.2-1"
+about = "GNU awk"
+home = "https://www.gnu.org/software/gawk/"
+files = ["bin/*awk*", "libexec/awk/*", "share/awk/*", "etc/profile.d/gawk*", "include/gawkapi.h", "lib/gawk/*", "man/man*/*awk*", "man/man1/pm-gawk*", "share/info/*awk*"]
+[findutils]
+version = "4.11.0-1"
+about = "find, xargs, locate"
+home = "https://www.gnu.org/software/findutils/"
+files = ["bin/find", "bin/xargs", "bin/locate", "bin/updatedb", "libexec/frcode", "man/man*/find.*", "man/man*/xargs*", "man/man*/locate*", "man/man*/updatedb*", "share/info/find*"]
+[diffutils]
+version = "3.12-1"
+about = "diff, cmp, sdiff, diff3"
+home = "https://www.gnu.org/software/diffutils/"
+files = ["bin/diff*", "bin/cmp", "bin/sdiff", "man/man1/diff*", "man/man1/cmp*", "man/man1/sdiff*", "share/info/diff*"]
+[patch]
+version = "2.8-1"
+about = "GNU patch"
+home = "https://savannah.gnu.org/projects/patch/"
+files = ["bin/patch", "man/man1/patch.1"]
+[tar]
+version = "1.35-1"
+about = "GNU tar, called gtar (drops Mac resource forks)"
+home = "https://www.gnu.org/software/tar/"
+files = ["bin/gtar", "libexec/grmt", "man/man*/*tar*", "man/man*/*rmt*", "share/info/tar*"]
+[gzip]
+version = "1.15-1"
+about = "GNU gzip"
+home = "https://www.gnu.org/software/gzip/"
+files = ["bin/gzip", "bin/gunzip", "bin/gzexe", "bin/uncompress", "bin/zcat", "bin/zcmp", "bin/zdiff", "bin/zforce", "bin/zless", "bin/zmore", "bin/znew", "man/man1/g*zip*", "man/man1/gzexe*", "man/man1/z*", "man/man1/uncompress*", "share/info/gzip*"]
+[xz]
+version = "5.8.5-1"
+about = "xz and lzma"
+home = "https://tukaani.org/xz/"
+files = ["bin/xz*", "bin/lz*", "bin/unxz", "bin/unlzma", "include/lzma*", "lib/liblzma*", "man/man1/xz*", "man/man1/lz*", "man/man1/un*", "share/doc/xz/*"]
+[bzip2]
+version = "1.0.8-1"
+about = "bzip2"
+home = "https://sourceware.org/bzip2/"
+files = ["bin/bzip2*", "bin/bunzip2", "bin/bzcat", "include/bzlib.h", "lib/libbz2*", "man/man1/bz*", "man/man1/bunzip2*"]
+[infozip]
+version = "6.0-1"
+about = "zip 3.0 and unzip 6.0, with Debian's fixes"
+home = "https://infozip.sourceforge.net"
+files = ["bin/zip*", "bin/unzip*", "bin/funzip", "man/man1/zip*", "man/man1/unzip*", "man/man1/funzip*"]
+[coreutils]
+version = "9.13-1"
+about = "GNU ls, cat, date, sort... (cp, mv, install as gcp, gmv, ginstall)"
+home = "https://www.gnu.org/software/coreutils/"
+files = ["bin/[[]", "share/info/coreutils*", "man/man1/*"]
+programs = "b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum comm csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold gcp ginstall gmv groups head hostid id join link ln logname ls md5sum mkdir mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami yes"
+[ncurses]
+version = "6.6-1"
+about = "Terminal descriptions, tput, tic, and the library"
+home = "https://invisible-island.net/ncurses/"
+files = ["share/terminfo/*", "lib/terminfo", "bin/captoinfo", "bin/clear", "bin/infocmp", "bin/infotocap", "bin/reset", "bin/tabs", "bin/tic", "bin/toe", "bin/tput", "bin/tset", "share/tabset/*", "include/*curses*", "include/eti.h", "include/form.h", "include/menu.h", "include/panel.h", "include/term*.h", "include/unctrl.h", "lib/lib*curses*", "lib/libform*", "lib/libmenu*", "lib/libpanel*", "man/*"]
+[libs]
+version = "2026.12-1"
+about = "zlib 1.4, libpng 1.6.50, jpeg 9f and mbedTLS 3.6.8, to build against"
+home = "https://github.com/noas-slopware/machten"
+files = ["man/man3/zlib.3", "include/*", "lib/libz.a", "lib/libpng*", "lib/libjpeg*", "lib/libmbed*"]

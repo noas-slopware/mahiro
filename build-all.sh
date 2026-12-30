@@ -11,5 +11,5 @@ png dash less tcsh nano curl infozip
 vim carl dropbear sftp bash perl
 git xterm mosaic lynx tcltk
 gnu coreutils
-python
+python httpi hyfetch
 L
