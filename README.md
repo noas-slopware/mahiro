@@ -128,6 +128,8 @@ There is no memory protection between MachTen and Mac OS.
 - `sh -c 'cmd' name a b` puts `name` in `$1`. git gets dash for that reason.
 - `sh` runs `cd d; prog &` as one background job. Put the `cd` on its own line.
 - Setting SO_KEEPALIVE before `connect`, or an address longer than 16 bytes, breaks `connect`. `compat/` handles both.
+- A program with more than about 5 MB of variables doesn't start ("I/O error"). Mac OS puts them into MachTen's own application heap, and everything that runs shares it. Programs made with this GCC don't have that limit: `mtpef` packs big data behind the code, and the program moves it into ordinary memory when it starts.
+- Tenon's `scanf` writes 4 bytes for `%llu` and `%zu` and doesn't know `%hhd`, its `strtod` doesn't know `inf`, `nan` or `0x1p4`, and its `printf` is just as old. `compat/` has new ones, so programs made with this GCC have them.
 - `rlim_t` is a 32-bit long. There is no `/dev/zero`.
 - "I/O error" when starting a program is the loader: `dmesg` says why.
 
@@ -143,6 +145,6 @@ Everything is cross-built on Linux. You need gcc, make, bison, flex, texinfo, rs
 - `pkgman/` mihari
 - `kit/` the installer
 
-Limits of the compiler: no structs by value between Tenon's libraries and GCC 16 code unless their size is a multiple of 4.
+The compiler is C17 and C++20 unless told otherwise (`-std=c23`, `-std=c++26`), because most source for a machine like this is old. In the emulator a small C program takes 11 seconds, nearly all of it for loading the 30 MB compiler, and C++ with `<format>` a minute. Limits: no threads, no LTO, no structs by value between Tenon's libraries and GCC 16 code unless their size is a multiple of 4.
 
 What was written for this repository is under the GPL, version 3 or later ([LICENSE](LICENSE)). `compat/musl` is MIT ([COPYRIGHT](compat/musl/COPYRIGHT)). Patches and the programs themselves keep the licence of their project. The sources are the unchanged upstream releases listed with checksums in `pkgs/sources.txt`, plus the patches in here. Nothing of Tenon's is included.
