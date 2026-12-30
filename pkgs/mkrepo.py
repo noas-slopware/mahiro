@@ -41,7 +41,7 @@ def h(f):
 for p, m in T.items():
 	a = f'{p}-{m["version"]}.tgz'; meta = {'name': p, **{k: v for k, v in m.items() if k != 'files'}}
 	if p in old and old[p]['file'] == a and os.path.exists(f'{R}/{a}') and '-f' not in sys.argv:
-		idx[p] = {**old[p], **meta, 'version': m['version']}; continue
+		idx[p] = {**old[p], **{k: v for k, v in meta.items() if k != 'system'}}; continue
 	fs = sorted(own[p]); names(fs); n = sum(os.lstat(f'{S}/{f}').st_size for f in fs if f not in link and not os.path.islink(f'{S}/{f}')); meta['system' if m.get('system') else 'installed'] = n
 	j = json.dumps({**meta, 'files': {f: h(f'{S}/{f}') for f in fs}}, ensure_ascii=False).encode(); raw = io.BytesIO()
 	with tarfile.open(fileobj=raw, mode='w', format=tarfile.USTAR_FORMAT) as t:
