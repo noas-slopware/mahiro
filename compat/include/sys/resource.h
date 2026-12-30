@@ -1,0 +1,7 @@
+#include <sys/types.h>
+#include <sys/time.h>
+#include_next <sys/resource.h>
+#ifndef MT_RLIM
+#define MT_RLIM
+typedef long rlim_t;
+#endif

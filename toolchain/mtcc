@@ -1,0 +1,150 @@
+#!/usr/bin/env -S python3 -I
+"""mtcc: GCC 16 as a normal cc for Power MachTen 4.1.4 (call it mtc++ for C++).
+
+Compiles through assembly, because MachTen's own ld needs a marker after calls into
+shared libraries (cror 31,31,31) that GCC stopped writing. Links to a finished PEF.
+Extra link option: -Wl,--stack,BYTES (default 256 KB; MachTen's own default is 36 KB)."""
+import os, re, shutil, struct, subprocess, sys, tempfile
+W = os.environ.get('MT_WORK') or os.path.expanduser('~/.cache/g4-machten')
+HERE = os.path.dirname(os.path.realpath(__file__)); REPO = os.path.dirname(HERE)
+T = W + '/tc/bin/'; PFX = T + 'powerpc-apple-macos-'; S = W + '/cross/sysroot'; LIB = W + '/lib'
+CXX = os.path.basename(sys.argv[0]).endswith('++')
+GCCINC = W + '/tc/lib/gcc/powerpc-apple-macos/16.1.0/include'
+FLAGS = ['-nostdinc', '-isystem', REPO + '/compat/include', '-isystem', S + '/usr/macppc/include',
+	'-isystem', S + '/usr/include', '-idirafter', GCCINC, '-Umacintosh', '-UMacintosh', '-U__MACOS__',
+	'-DPRAGMA_ALIGN_SUPPORTED', '-D__MACHTEN__', '-D__MACHTEN_PPC__', '-Dunix', '-D__unix__', '-D_ARCH_PPC',
+	'-mcpu=750', '-fno-short-wchar', '-fsigned-char', '-fpack-struct=2', '-fno-strict-aliasing',
+	'-fzero-init-padding-bits=unions']  # GCC 15 stopped zeroing whole unions, older code counts on it
+CTYPES = ['-U__SIZE_TYPE__', '-D__SIZE_TYPE__=unsigned', '-U__PTRDIFF_TYPE__', '-D__PTRDIFF_TYPE__=int',
+	'-U__WCHAR_TYPE__', '-D__WCHAR_TYPE__=int']
+
+def run(a, **k):
+	r = subprocess.run(a, **k)
+	if r.returncode: sys.exit(r.returncode if r.returncode > 0 else 1)
+	return r
+
+def gcc(lang): return [PFX + ('g++' if lang == 'c++' else 'gcc')] + FLAGS + ([] if lang == 'c++' else CTYPES + ['-std=gnu17'])  # () still means "any arguments" in these headers
+
+def compile(src, out, flags, lang):
+	tmp = tempfile.mkdtemp(prefix='mtcc')
+	try:
+		if src.endswith(('.s', '.S')):
+			run(gcc('c') + flags + ['-c', src, '-o', out]); return
+		s = tmp + '/a.s'
+		dep = [] if '-MT' in flags or '-MQ' in flags or not any(f in ('-MD', '-MMD') for f in flags) else ['-MT', out]
+		if any(f in ('-MD', '-MMD') for f in flags) and '-MF' not in flags: dep += ['-MF', os.path.splitext(out)[0] + '.d']
+		run(gcc(lang) + ['-O2'] + flags + dep + ['-S', src, '-o', s])
+		t = open(s).read()
+		t = re.sub(r'(^[ \t]*(?:bl|bctrl)\b[^\n]*\n)[ \t]*nop[ \t]*$', r'\1\tcror 31,31,31', t, flags=re.M)
+		open(s, 'w').write(t)
+		run([PFX + 'gcc', '-mcpu=750', '-c', s, '-o', out])
+	finally: shutil.rmtree(tmp)
+
+def exports(d):
+	"""XCOFF shared object -> {name: PEF class}: 2 = function descriptor, 1 = data"""
+	r = {}; ns, = struct.unpack('>H', d[2:4]); oh, = struct.unpack('>H', d[16:18])
+	for i in range(ns):
+		s = d[20 + oh + 40 * i:60 + oh + 40 * i]
+		if s[:7] != b'.loader': continue
+		L = d[struct.unpack('>I', s[20:24])[0]:]; n, = struct.unpack('>I', L[4:8]); so, = struct.unpack('>I', L[28:32])
+		for k in range(n):
+			e = L[32 + 24 * k:56 + 24 * k]
+			if e[:4] != b'\0\0\0\0': nm = e[:8].rstrip(b'\0')
+			else:
+				o = so + struct.unpack('>I', e[4:8])[0]; nm = L[o:L.index(b'\0', o)]
+			if e[14] & 0x10: r.setdefault(nm, 2 if e[15] == 10 else 1)
+	return r
+
+# what a full install registers ("Tenon Libraries"), plus Mac OS itself
+FRAGS = ('libc libm libterm libcurses libncurses libutil libz libgthreads libedit libgdbm libkvm librpc librx libbfd InterfaceLib '
+	'libX11 libXt libXaw libXext libXi libXmu libXpm libXtst libXau libXdmcp libICE libSM libPEX5 libXIE liboldX libolgx libxview libXm libMrm').split()
+
+def fragments(b):
+	r = []
+	for i in range(struct.unpack('>H', b[32:34])[0]):
+		s = struct.unpack('>iIIIII4B', b[40 + 28 * i:68 + 28 * i])
+		if s[6] != 4: continue
+		o = s[5]; h = struct.unpack('>iIiIiIIIIIIIII', b[o:o + 56])
+		for j in range(h[6]):
+			k = o + h[10] + struct.unpack('>I', b[o + 56 + 24 * j:o + 60 + 24 * j])[0]; r.append(bytes(b[k:b.index(b'\0', k)]).decode('latin1'))
+	return r
+
+def fixpef(p, stack):
+	b = bytearray(open(p, 'rb').read()); cls = {}
+	for f in os.listdir(LIB + '/shared'):
+		for n, c in exports(open(LIB + '/shared/' + f, 'rb').read()).items(): cls.setdefault(n, c)
+	b[36:40] = struct.pack('>I', stack)
+	bad = [n for n in fragments(b) if n not in FRAGS]
+	if bad: os.unlink(p); sys.exit('mtcc: %s: MachTen has no shared library called %s, the program would only say "I/O error"' % (p, ', '.join(bad)))
+	for i in range(struct.unpack('>H', b[32:34])[0]):
+		s = struct.unpack('>iIIIII4B', b[40 + 28 * i:68 + 28 * i])
+		if s[6] != 4: continue
+		o = s[5]; h = struct.unpack('>iIiIiIIIIIIIII', b[o:o + 56])
+		for j in range(h[7]):
+			q = o + 56 + 24 * h[6] + 4 * j; v, = struct.unpack('>I', b[q:q + 4]); k = o + h[10] + (v & 0xffffff)
+			n = bytes(b[k:b.index(b'\0', k)])
+			if n in cls: b[q] = b[q] & 0xf0 | cls[n]
+	open(p, 'wb').write(b)
+
+def link(out, items, stack, flags):
+	lg = W + '/tc/lib/gcc/powerpc-apple-macos/16.1.0/libgcc.a'
+	x = out + '.xcoff'
+	cxx = [W + '/tc/powerpc-apple-macos/lib/libstdc++.a', W + '/tc/powerpc-apple-macos/lib/libsupc++.a'] if CXX and '-nostdlib++' not in flags else []
+	compat = [LIB + '/libmtcompat.a'] if os.path.exists(LIB + '/libmtcompat.a') else []
+	r = subprocess.run([PFX + 'ld', '-e', '__start', '-bnodelcsect', '--no-check-sections', '-btextro', '-o', x]
+		+ [f for f in flags if f != '-nostdlib++'] + [S + '/usr/lib/crt0.o'] + items + cxx + compat + ['-L' + LIB, '-lm', '-lc', lg, '-l:libc.a', '-l:InterfaceLib.a'])
+	if r.returncode: sys.exit(r.returncode)
+	run([T + 'MakePEF', x, '-o', out]); fixpef(out, stack); os.chmod(out, 0o755)
+	if os.environ.get('MT_KEEP') is None: os.unlink(x)
+
+def main():
+	a = sys.argv[1:]; c = []; items = []; out = None; mode = 'link'; lflags = []; stack = 262144; lang = 'c++' if CXX else None; i = 0; pre = False
+	if not a or a[0] in ('--version', '-v', '-V', '-dumpversion', '-dumpmachine', '-qversion', '--help') or a[0].startswith('-print'):
+		if a and a[0] == '-dumpmachine': print('powerpc-apple-machten4'); return
+		sys.exit(subprocess.run([PFX + 'gcc'] + a).returncode)
+	while i < len(a):
+		x = a[i]
+		def arg():
+			nonlocal i
+			i += 1; return a[i]
+		if x == '-c': mode = 'c'
+		elif x in ('-E', '-S', '-M', '-MM', '-fsyntax-only'): mode = x; 
+		elif x == '-o': out = arg()
+		elif x.startswith('-o') and len(x) > 2 and not x.startswith('-openmp'): out = x[2:]
+		elif x == '-x': lang = arg()
+		elif x == '-isystem': c += ['-I', arg()]  # ours are -isystem too and would win
+		elif x in ('-I', '-D', '-U', '-include', '-idirafter', '-iquote', '-MF', '-MT', '-MQ', '-imacros'): c += [x, arg()]
+		elif x == '-L': items.append('-L' + arg())
+		elif x == '-l': items.append('-l' + arg())
+		elif x.startswith(('-l', '-L')): items.append(x)
+		elif x.startswith('-Wl,'):
+			p = x[4:].split(',')
+			if p[0] == '--stack':  # libtool splits it in two: -Wl,--stack -Wl,BYTES
+				stack = int(p[1] if len(p) > 1 else arg().split(',')[-1])
+			elif p[0].startswith('-Map'): lflags += p
+		elif x == '-nostdlib++': lflags.append(x)
+		elif x in ('-pthread', '-static', '-shared', '-rdynamic', '-s', '-pipe', '-g') or re.match(r'-g[0-9g]', x): pass
+		elif x == '-': items.append(x)
+		elif x.startswith('-'): c.append(x)
+		else: items.append(x)
+		i += 1
+	def lng(f):
+		if lang in ('c', 'c++'): return lang
+		return 'c++' if CXX or f.endswith(('.cc', '.cpp', '.cxx', '.C')) else 'c'
+	src = [f for f in items if f == '-' or f.endswith(('.c', '.cc', '.cpp', '.cxx', '.C', '.s', '.S', '.i'))]
+	if mode[0] == '-':
+		f = src or items
+		for q in f: run(gcc(lng(q)) + c + (['-x', lng(q)] if q == '-' or lang else []) + [mode, q] + (['-o', out] if out else []))
+		return
+	if mode == 'c':
+		for f in src: compile(f, out or os.path.splitext(os.path.basename(f))[0] + '.o', c, lng(f))
+		return
+	tmp = tempfile.mkdtemp(prefix='mtld')
+	try:
+		obj = []
+		for n, f in enumerate(items):
+			if f in src: o = '%s/%d.o' % (tmp, n); compile(f, o, c, lng(f)); obj.append(o)
+			else: obj.append(f)
+		link(out or 'a.out', obj, stack, lflags)
+	finally: shutil.rmtree(tmp)
+main()

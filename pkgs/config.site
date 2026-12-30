@@ -1,0 +1,20 @@
+# what configure can't find out without running programs on MachTen
+ac_cv_func_malloc_0_nonnull=yes
+ac_cv_func_realloc_0_nonnull=yes
+ac_cv_func_memcmp_working=yes
+ac_cv_func_mmap_fixed_mapped=no
+ac_cv_func_fork_works=yes
+ac_cv_func_vfork_works=yes
+ac_cv_func_getpgrp_void=yes
+ac_cv_func_setpgrp_void=no
+ac_cv_c_bigendian=yes
+ac_cv_func_stat_empty_string_bug=no
+ac_cv_func_lstat_dereferences_slashed_symlink=yes
+ac_cv_func_chown_works=yes
+ac_cv_func_getgroups_works=yes
+ac_cv_func_strcoll_works=yes
+ac_cv_func_select_args='int,fd_set *,struct timeval *'
+ac_cv_c_undeclared_builtin_options='none needed'
+# a macro in <dirent.h>
+ac_cv_func_dirfd=yes
+ac_cv_have_decl_dirfd=yes

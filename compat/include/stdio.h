@@ -1,0 +1,25 @@
+#include_next <stdio.h>
+#ifndef MT_STDIO_H
+#define MT_STDIO_H
+#include <stdarg.h>
+#include <sys/types.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* The whole printf family comes from libmtcompat: C99 formats, %lld, %zu */
+int asprintf(char **, const char *, ...); int vasprintf(char **, const char *, va_list);
+ssize_t getline(char **, size_t *, FILE *); ssize_t getdelim(char **, size_t *, int, FILE *);
+int dprintf(int, const char *, ...); int vdprintf(int, const char *, va_list);
+int fseeko(FILE *, off_t, int); off_t ftello(FILE *);
+#define flockfile(f) ((void)(f))
+#define funlockfile(f) ((void)(f))
+#define ftrylockfile(f) ((void)(f), 0)
+#define getc_unlocked(f) getc(f)
+#define putc_unlocked(c, f) putc(c, f)
+#define getchar_unlocked() getchar()
+#define putchar_unlocked(c) putchar(c)
+#define fopen_unlocked fopen
+#ifdef __cplusplus
+}
+#endif
+#endif
