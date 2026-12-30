@@ -7,6 +7,5 @@ if [ ! -f "$S/.patched" ]; then
 	cat patches/binutils.patch patches/gcc.patch | patch -s -p1 -d "$S" && touch "$S/gcc/gcc/config/rs6000/machten.opt.urls" "$S/.patched" || exit 1
 fi
 [ -x "$X-ld" ] || sh gcc/cross.sh binutils || exit 1
-[ -f "$W/lib/libc.a" ] || ./mklibs.py || exit 1  # link libraries out of MachTen's own ones
 [ -x "$X-g++" ] || sh gcc/cross.sh sysroot compiler || exit 1
 [ -f "$W/xc/powerpc-apple-machten4/lib/libstdc++.a" ] || { CC= sh ../compat/build.sh && sh gcc/cross.sh libs; }

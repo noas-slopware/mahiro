@@ -88,9 +88,11 @@ int main(int argc, char **argv)
 	for (uint32_t i = 0; i < nimp; i++) {
 		p += strlen(p) + 1; Str base = p; p += strlen(p) + 1; Str mem = p; p += strlen(p) + 1;
 		if (!i) continue;
-		Str n = mem.empty() ? base : mem; size_t dot = n.rfind('.');
+		// Tenon's shared libraries are one shr.o in an archive, and MachTen knows them by the archive's name, nearly always
+		Str n = mem.empty() || !mem.compare(0, 3, "shr") ? base : mem; size_t dot = n.rfind('.');
 		if (dot != Str::npos) n.erase(dot);
-		if (!n.compare(0, 6, "liblib")) n.erase(0, 3);
+		if (n == "libtermcap" || n == "libtermlib") n = "libterm";
+		if (n == "libc-yp" || n == "libc.noyp") n = "libc";
 		bool ok = false;
 		for (size_t k = 0; k < sizeof frags / sizeof *frags; k++) if (n == frags[k]) ok = true;
 		if (!ok) die("MachTen has no shared library called %s, the program would only say \"I/O error\"", n.c_str());

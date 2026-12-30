@@ -11,7 +11,7 @@ for a; do
 	case $a in
 	-Wl,--stack,*) set -- "$@" "-Xlstack=${a##*,}" ;;
 	-Wl,--stack) next=1 ;;  # libtool splits it in two
-	-pthread|-static|-shared|-rdynamic) ;;
+	-pthread|-ldl|-static|-shared|-rdynamic) ;;
 	*) set -- "$@" "$a" ;;
 	esac
 done

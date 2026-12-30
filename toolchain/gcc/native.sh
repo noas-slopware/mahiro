@@ -28,7 +28,7 @@ compiler() {
 	make $J all-gcc MAKEINFO=true NOEXCEPTION_FLAGS='-fno-exceptions -fno-rtti' EXTRA_BUILD_FLAGS='CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS=' > make.log 2>&1 && make install-gcc MAKEINFO=true DESTDIR=$O > inst.log 2>&1 || fail gcc make.log; }
 libs() {  # the target libraries are the ones the cross compiler made
 	V=lib/gcc/$T/16.1.0; mkdir -p $O$P/$V $O$P/$T/include $O$P/$T/lib
-	cp $X/$V/*.a $O$P/$V/; cp $X/$T/lib/libstdc++.a $X/$T/lib/libsupc++.a $W/lib/libmtcompat.a $O$P/$T/lib/
+	cp $X/$V/*.a $O$P/$V/; cp $X/$T/lib/libstdc++.a $X/$T/lib/libsupc++.a $W/lib/libmtcompat.a $W/lib/libatomic.a $O$P/$T/lib/
 	cp -r $X/$T/include/c++ $O$P/$T/include/; cp -r $REPO/compat/include/. $O$P/$T/include/
-	cp $REPO/toolchain/mklibs.py $O$P/$T/bin/mklibs; du -sh $O$P/libexec/gcc $O$P/lib/gcc $O$P/$T; }
+	du -sh $O$P/libexec/gcc $O$P/lib/gcc $O$P/$T; }
 for s in "$@"; do $s; done

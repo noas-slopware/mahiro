@@ -10,9 +10,9 @@ binutils() {
 	[ -f Makefile ] || MAKEINFO=true $SRC/binutils/configure --prefix=$X --target=$T --with-sysroot=$W/cross/sysroot --disable-nls --disable-werror --disable-gdb --disable-gdbserver --disable-sim --disable-readline --disable-libdecnumber --disable-gprofng --disable-plugins > conf.log 2>&1 || fail binutils conf.log
 	make $J MAKEINFO=true > make.log 2>&1 && make install MAKEINFO=true > inst.log 2>&1 || fail binutils make.log
 	g++ -O2 -o $X/$T/bin/mtpef $HERE/mtpef.cc; }
-sysroot() {  # what MachTen's own headers lack goes in front of them, and its libraries in a form GNU ld reads
+sysroot() {  # what MachTen's own headers and libraries lack goes in front of them
 	mkdir -p $X/$T/include; cp -rsf $REPO/compat/include/. $X/$T/include/  # links, so an edit there counts at once
-	cp -f $W/lib/*.a $W/cross/sysroot/usr/lib/crt0.o $X/$T/lib/; }
+	[ -f $W/lib/libmtcompat.a ] && cp -f $W/lib/libmtcompat.a $W/lib/libatomic.a $X/$T/lib/; :; }
 compiler() {
 	mkdir -p $B/compiler; cd $B/compiler || exit 1
 	[ -f Makefile ] || MAKEINFO=true $SRC/gcc/configure --prefix=$X --target=$T --with-sysroot=$W/cross/sysroot --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld \

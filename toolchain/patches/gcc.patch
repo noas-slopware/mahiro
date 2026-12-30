@@ -52,7 +52,7 @@
  #endif
 --- a/gcc/gcc/config/rs6000/machten.h
 +++ b/gcc/gcc/config/rs6000/machten.h
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,121 @@
 +/* Power MachTen 4.1.4: 4.4BSD in a Mac OS application. XCOFF objects, PEF programs.
 +   Goes after xcoff.h and macos.h.  */
 +
@@ -149,6 +149,10 @@
 +   36 KB is far too little for anything written since, so the default is 256 KB.  */
 +#undef LINK_SPEC
 +#define LINK_SPEC "%{r:-r} %{!r:-e __start -btextro} -bnodelcsect --no-check-sections %{Xlstack=*:-bmaxstack:%*}%{!Xlstack=*:-bmaxstack:262144}"
++
++/* Tenon's folders come after ours: there is a libgcc.a and a libstdc++.a of 1998 in them.  */
++#undef LINK_LIBGCC_SPEC
++#define LINK_LIBGCC_SPEC "%D -L=/usr/X11R6/lib -L=/usr/lib/MacOS"
 +
 +/* ld writes XCOFF, the Mac runs PEF.  */
 +#undef POST_LINK_SPEC

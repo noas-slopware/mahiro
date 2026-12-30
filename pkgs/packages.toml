@@ -31,11 +31,8 @@ files = ["bin/python*", "lib/python3.15/*", "man/man1/python*"]
 version = "16.1.0-1"
 about = "C and C++ compiler that runs on the Mac (C23, C++26)"
 home = "https://gcc.gnu.org"
-needs = ["binutils", "python", "zlib"]
-after = [["@P@/bin/python3", "@P@/powerpc-apple-machten4/bin/mklibs", "/usr", "@P@/powerpc-apple-machten4/lib", "@P@/bin/ar"]]
-says = "preparing Tenon's libraries for gcc"
-makes = ["powerpc-apple-machten4/lib"]
-files = ["bin/gcc*", "bin/g++", "bin/c++", "bin/cc", "bin/cpp", "bin/lto-dump", "bin/powerpc-apple-machten4-*", "lib/gcc/*", "libexec/gcc/*", "powerpc-apple-machten4/include/*", "powerpc-apple-machten4/lib/*", "powerpc-apple-machten4/bin/mklibs", "powerpc-apple-machten4/bin/mtpef", "man/man1/gcc*", "man/man1/g++*", "man/man1/cpp*", "man/man1/gcov*", "man/man1/lto-dump*", "man/man1/gc-analyze*", "man/man7/*", "share/gcc-*"]
+needs = ["binutils"]
+files = ["bin/gcc*", "bin/g++", "bin/c++", "bin/cc", "bin/cpp", "bin/lto-dump", "bin/powerpc-apple-machten4-*", "lib/gcc/*", "libexec/gcc/*", "powerpc-apple-machten4/include/*", "powerpc-apple-machten4/lib/*", "powerpc-apple-machten4/bin/mtpef", "man/man1/gcc*", "man/man1/g++*", "man/man1/cpp*", "man/man1/gcov*", "man/man1/lto-dump*", "man/man1/gc-analyze*", "man/man7/*", "share/gcc-*"]
 [binutils]
 version = "2.46-1"
 about = "Assembler, linker, ar, nm, objdump"
