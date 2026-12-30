@@ -12,10 +12,11 @@
 # comes, the handler's own OTRcv fails, the event is used up and nobody reads again. Now only one of
 # them receives at a time, and the first goes round again if an event came in meanwhile.
 #
-# Third, lost connections. When several arrive at once, OTAccept fails with "look at the
-# listener first". Tenon's handler then looks at the new endpoint instead of the listener, and the
-# connection hangs, with all the ones behind it. Now it takes the waiting events off the listener
-# and tries again, and the next accept starts only after the last one is completely done.
+# Third, lost connections. When several callers wait, the loop that fetches them writes every one
+# into the same slot of the waiting list, so only the last survives. It jumps back one step too far
+# down: it has to take a new slot first. Also, if OTAccept fails with "look at the listener first",
+# the handler looked at the new endpoint instead of the listener and the caller hung; now it takes
+# the waiting events off the listener and tries again.
 use strict;
 die "usage: fix-otsocketlib OLD NEW\n" unless @ARGV == 2;
 my ($src, $dst) = @ARGV; my ($CALLUPP, $UIOMOVE) = (0xdcf8, 0xe268);
@@ -86,6 +87,8 @@ lab('redo'); li(0, 0); stw(0, 340, 3); to('again', $B);
 lab('missed'); li(0, 1); stw(0, 340, 3);
 lab('done'); lwz(0, 72, 1); addi(1, 1, 64); w(0x7c0803a6); w(0x4e800020);
 
+# a new slot for every waiting caller
+patch(0x9438, rel(0x9438, 0x93d4), rel(0x9438, 0x93d0));
 # "accept running" stays set until both completion events are in (it was cleared before OTAccept)
 patch(0x94d8, 0x540004e2, 0x60000000);
 patch(0x9248, 0x54600524, 0x54600522);
