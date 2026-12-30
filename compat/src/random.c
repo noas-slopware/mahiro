@@ -84,3 +84,4 @@ void arc4random_buf(void *p, size_t n) {
 unsigned arc4random(void) { unsigned r; arc4random_buf(&r, sizeof r); return r; }
 unsigned arc4random_uniform(unsigned n) { unsigned r, m = n < 2 ? 0 : -n % n; if (n < 2) return 0; do r = arc4random(); while (r < m); return r % n; }
 int getentropy(void *p, size_t n) { if (who != getpid() && seed()) { errno = EIO; return -1; } arc4random_buf(p, n); return 0; }
+ssize_t getrandom(void *p, size_t n, unsigned flags) { return getentropy(p, n) ? -1 : (ssize_t)n; }
