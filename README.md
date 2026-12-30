@@ -10,14 +10,14 @@ Cross-built with GCC 16 for Tenon's 4.4BSD on Mac OS 9. Everything lands in `/op
 | Perl | 5.6.2 |
 | xterm (UTF-8, 256 colours, Korean and Japanese) | 415 |
 | Mosaic-CK (https through curl, certificates checked; PNG and JPEG) | 2.7ck13 |
-| tcsh, dash, less, nano, vim, carl | 6.24.16, 0.5.13.6, 710, 9.4, 9.2.1629, 2.2 |
+| tcsh, dash, less, nano, vim, carl (doesn't check certificates, curl does) | 6.24.16, 0.5.13.6, 710, 9.4, 9.2.1629, 2.2 |
 
 ## Install, in MachTen, as root
 Copy `dist/` over, then in it:
 
 	sh setup			install or update
 	sh setup undo [NAME]		put the changed files back
-	sh setup user NAME		let another user have them
+	sh setup user NAME		let another user have them (again after an update)
 	sh setup net			fix Tenon's OTSocketLib (see below)
 	sh setup net undo		put Tenon's own back
 
@@ -55,7 +55,12 @@ There is no memory protection between MachTen and Mac OS.
 - "I/O error" when starting a program is the loader: `dmesg` says why.
 
 ## Building
-`./build-all.sh` makes everything into `$MT_WORK/stage` (default `~/.cache/g4-machten`), `kit/pack.sh` packs it. It needs the sources in `$MT_WORK/w`, and MachTen's headers and import lists in `$MT_WORK/cross` from your own MachTen. The compiler is the one from Retro68.
+`./build-all.sh` makes everything in `$MT_WORK` (default `~/.cache/g4-machten`), `kit/pack.sh` packs it into `$MT_WORK/dist`. Two things have to be there first:
+
+- `$MT_WORK/cross/sysroot`: `/usr/include`, `/usr/lib`, `/usr/macppc` and `/usr/X11R6` from your own MachTen
+- `$MT_WORK/tc`: the compiler from the Retro68 container, see `toolchain/setup.sh`
+
+The sources are downloaded by `fetch.sh`; `pkgs/sources.txt` has every address and checksum.
 
 - `toolchain/` GCC wrapper `mtcc`, linker, a plugin that makes `L"..."` 32 bits wide
 - `compat/` what programs expect and MachTen's libc lacks

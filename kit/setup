@@ -2,7 +2,7 @@
 # New programs for Power MachTen 4.1.4, in /opt/saner. Run as root in MachTen, from the folder this file is in:
 #	sh setup			install or update
 #	sh setup undo [NAME]		put the changed files back (the programs stay in /opt, unused)
-#	sh setup user NAME		let another user have them too
+#	sh setup user NAME		let another user have them too (again after an update)
 #	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop, lost logins
 #	sh setup net undo		put Tenon's own OTSocketLib back
 # MachTen's own programs are not touched; only "net" changes one of Tenon's files (the original is kept). /opt is a file on the Mac disk: "MachTen 4.1.4:OPT_FFS".
@@ -64,7 +64,7 @@ undo)
 	U=${2:-root}; H=$R/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
 	[ -d "$B" ] || die "nothing to undo in $H"
 	for f in $FILES; do back $f "$H/.$f"; done
-	if [ $U = root ]; then back fstab "$R/etc/fstab"; back sshd-start "$R/usr/local/bin/sshd-start"; netback; fi
+	if [ $U = root ]; then back fstab "$R/etc/fstab"; back sshd-start "$R/usr/local/bin/sshd-start"; netback; else rm -f "$H/.saner-seed"; fi
 	rm -r "$B" && echo "done. The programs are still in /opt/saner."
 	echo "To get rid of them: restart MachTen, then put OPT_FFS in the Trash in the Finder."
 	exit 0 ;;
