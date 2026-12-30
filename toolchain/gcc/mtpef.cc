@@ -27,6 +27,19 @@ static const char *const frags[] = { "libc", "libm", "libterm", "libcurses", "li
 	"libXmu", "libXpm", "libXtst", "libXau", "libXdmcp", "libICE", "libSM", "libPEX5", "libXIE", "liboldX", "libolgx", "libxview",
 	"libXm", "libMrm" };
 
+// Mac OS puts the data of a program into MachTen's own application heap. About 5 MB are free there, for everything that
+// runs, and a program that doesn't fit gets "I/O error". So big data goes behind the code, and this (bigdata.s) copies it
+// into ordinary memory of the process and fills in the addresses before the program starts.
+static const uint32_t BIG = 512 << 10, start[] = {
+	0x7c0802a6,0x90010008,0x9421ffa0,0x90610040,0x90810044,0x90a10048,0x80620010,0x38631000,0x81820028,0x800c0000,0x90410014,0x7c0903a6,
+	0x804c0004,0x4e800421,0x80410014,0x2c030000,0x40820044,0x38600002,0x80820018,0x3884ffec,0x38a00012,0x8182002c,0x800c0000,0x7c0903a6,
+	0x804c0004,0x4e800421,0x80410014,0x3860007f,0x81820030,0x800c0000,0x7c0903a6,0x804c0004,0x4e800421,0x81220024,0x7c634a14,0x7c6a4878,
+	0x80820018,0x3884fffc,0x38aafffc,0x80c20014,0x54c0f0bf,0x41820014,0x7c0903a6,0x84040004,0x94050004,0x4200fff8,0x80e20010,0x7ce63850,
+	0x54e0f0bf,0x41820014,0x7c0903a6,0x38000000,0x94050004,0x4200fffc,0x80c2001c,0x38c6fffe,0x81620008,0x7d455378,0xa5060002,0x550707be,
+	0x5509f0be,0x7ca54a14,0x2c070001,0x7d445378,0x41820030,0x7d645b78,0x41800028,0x2c070002,0x41820010,0x2c090000,0x4082ffd0,0x48000024,
+	0xa5060002,0x5508103a,0x39080028,0x7c82402e,0x80050000,0x7c002214,0x90050000,0x4bffffac,0x81220020,0x7d295214,0x80090000,0x7c0903a6,
+	0x80490004,0x80610040,0x80810044,0x80a10048,0x38210060,0x80010008,0x7c0803a6,0x4e800420 };
+
 struct Lib { Str name; std::vector<uint32_t> syms; };
 
 int main(int argc, char **argv)
@@ -109,17 +122,59 @@ int main(int argc, char **argv)
 		str.insert(str.end(), n, n + strlen(n) + 1);
 		cls[i] = s[15] == 10 ? 2 : 1;  // XMC_DS: a function descriptor (TVector), everything else is data
 	}
+	uint32_t own[3]; bool move = total > BIG;
+	if (move) {  // the start code calls these three
+		static const char *const names[] = { "malloc", "write", "_exit" }; uint32_t c = 1;
+		while (c < nimp && libs[c].name != "libc") c++;
+		if (c == nimp) { nimp++; Lib l; l.name = "libc"; libs.push_back(l); nameoff.push_back(str.size()); str.insert(str.end(), "libc", "libc" + 5); }
+		for (int k = 0; k < 3; k++) {
+			std::vector<uint32_t> &v = libs[c].syms; size_t i = 0;
+			while (i < v.size() && strcmp((const char *)&str[noff[v[i]]], names[k])) i++;
+			if (i < v.size()) { own[k] = v[i]; continue; }
+			own[k] = cls.size(); v.push_back(own[k]); cls.push_back(2); index.push_back(0); noff.push_back(str.size());
+			str.insert(str.end(), names[k], names[k] + strlen(names[k]) + 1);
+		}
+	}
 	uint32_t nimports = 0; unsigned nl = 0;
 	for (uint32_t i = 1; i < nimp; i++) { for (size_t k = 0; k < libs[i].syms.size(); k++) index[libs[i].syms[k]] = nimports++; if (!libs[i].syms.empty()) nl++; }
 
-	Buf rel; const unsigned char *r = L + 32 + 24 * nsym;
+	Buf rel, small, tail; std::vector<std::pair<uint32_t, uint32_t> > fix;  // where, and 0 code, 1 data, 2... import
+	const unsigned char *r = L + 32 + 24 * nsym;
 	for (uint32_t i = 0; i < nrel; i++, r += 12) {
 		uint32_t va = g4(r), sx = g4(r + 4);
 		if (g2(r + 8) != 0x1f00 || (int)g2(r + 10) != dnum) die("a relocation outside of .data (linked without -btextro?)");
+		fix.push_back(std::make_pair(va, sx < 3 ? sx != 0 : 2 + index[sx - 3]));
+	}
+	if (move) {
+		std::sort(fix.begin(), fix.end());
+		uint32_t code = (sz[0] + 15) & ~15u, image = (sz[1] + 3) & ~3u, at0 = code + sizeof start + 20, pos = 0;
+		tail.resize(code - sz[0]);
+		for (size_t i = 0; i < sizeof start / 4; i++) p4(tail, start[i]);
+		const char *msg = "not enough memory\n\0"; tail.insert(tail.end(), msg, msg + 20);
+		tail.insert(tail.end(), d + at[1], d + at[1] + sz[1]); tail.resize(tail.size() + image - sz[1]);
+		// the list of addresses: how many bytes further << 2 | what, and an import has its number behind it
+		uint32_t list = sz[0] + tail.size();
+		for (size_t i = 0; i < fix.size(); i++) {
+			uint32_t gap = fix[i].first - pos, k = fix[i].second; pos = fix[i].first;
+			for (; gap > 0x3fff; gap -= 0x3fff) p2(tail, 0x3fff << 2 | 3);
+			p2(tail, gap << 2 | (k > 2 ? 2 : k)); if (k >= 2) p2(tail, k - 2 + 3);
+		}
+		p2(tail, 3); while (tail.size() + sz[0] & 3) tail.push_back(0);
+		uint32_t t[] = { code, 0, 0, 0, (total + 3) & ~3u, image, at0, list, entry, (1u << align) - 1 };
+		for (size_t i = 0; i < sizeof t / 4; i++) p4(small, t[i]);
+		if (nimports + 3 > 0xffff) die("too many imports");
+		small.resize(small.size() + 4 * (3 + nimports));
+		fix.clear();
+		static const unsigned char where[][2] = { {0, 0}, {4, 1}, {8, 0}, {24, 0}, {28, 0} };
+		for (int i = 0; i < 5; i++) fix.push_back(std::make_pair((uint32_t)where[i][0], (uint32_t)where[i][1]));
+		for (uint32_t i = 0; i < nimports + 3; i++) fix.push_back(std::make_pair(40 + 4 * i, 2 + (i < 3 ? index[own[i]] : i - 3)));
+		entry = 0; total = small.size();
+	}
+	for (size_t i = 0; i < fix.size(); i++) {
+		uint32_t va = fix[i].first, k = fix[i].second;
 		p2(rel, 0xa000 | (va >> 16 & 0x3ff)); p2(rel, va);  // set position
-		if (sx == 0) p2(rel, 0x4000);  // by section C, one word
-		else if (sx < 3) p2(rel, 0x4200);  // by section D
-		else { uint32_t x = index[sx - 3]; p2(rel, 0xa400 | (x >> 16 & 0x3ff)); p2(rel, x); }
+		if (k < 2) p2(rel, k ? 0x4200 : 0x4000);  // by section D or C, one word
+		else { p2(rel, 0xa400 | ((k - 2) >> 16 & 0x3ff)); p2(rel, k - 2); }
 	}
 	while (str.size() & 3) str.push_back(0);
 
@@ -136,10 +191,11 @@ int main(int argc, char **argv)
 	ld.insert(ld.end(), rel.begin(), rel.end()); ld.insert(ld.end(), str.begin(), str.end());
 	p4(ld, 0);  // the empty export hash table
 
+	const unsigned char *data = move ? &small[0] : d + at[1]; uint32_t dsize = move ? small.size() : sz[1];
 	Buf h; uint32_t o = 40 + 3 * 28;
 	p4(h, 0x4a6f7921); p4(h, 0x70656666); p4(h, 0x70777063); p4(h, 1); p4(h, 0); p4(h, 0); p4(h, 0); p4(h, 0); p2(h, 3); p2(h, 2); p4(h, 0);
 	h[36] = stack >> 24; h[37] = stack >> 16; h[38] = stack >> 8; h[39] = stack;  // Tenon's: the reserved word is the stack size
-	struct { uint32_t total, size; int kind, share; } sec[3] = { { sz[0], sz[0], 0, 4 }, { total, sz[1], 1, 1 }, { 0, (uint32_t)ld.size(), 4, 4 } };
+	struct { uint32_t total, size; int kind, share; } sec[3] = { { sz[0] + (uint32_t)tail.size(), sz[0] + (uint32_t)tail.size(), 0, 4 }, { total, dsize, 1, 1 }, { 0, (uint32_t)ld.size(), 4, 4 } };
 	for (int i = 0; i < 3; i++) {
 		p4(h, -1); p4(h, 0); p4(h, sec[i].total); p4(h, i == 2 ? 0 : sec[i].size); p4(h, sec[i].size); p4(h, o); o += sec[i].size;
 		h.push_back(sec[i].kind); h.push_back(sec[i].share); h.push_back(i == 1 ? align : 2); h.push_back(0);
@@ -148,7 +204,7 @@ int main(int argc, char **argv)
 	f = fopen(tmp.c_str(), "wb");
 	if (!f) { perror(tmp.c_str()); return 1; }
 	bool ok = fwrite(&h[0], 1, h.size(), f) == h.size() && fwrite(d + at[0], 1, sz[0], f) == sz[0]
-		&& fwrite(d + at[1], 1, sz[1], f) == sz[1] && fwrite(&ld[0], 1, ld.size(), f) == ld.size();
+		&& (tail.empty() || fwrite(&tail[0], 1, tail.size(), f) == tail.size()) && fwrite(data, 1, dsize, f) == dsize && fwrite(&ld[0], 1, ld.size(), f) == ld.size();
 	if (fclose(f)) ok = false;
 	// never leave half a program behind: running one crashes the Mac
 	if (!ok || chmod(tmp.c_str(), st.st_mode & 07777) || rename(tmp.c_str(), prog)) { fprintf(stderr, "mtpef: %s: can't write it, disk full?\n", prog); unlink(tmp.c_str()); unlink(prog); return 1; }

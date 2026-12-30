@@ -23,7 +23,7 @@ binutils() {
 compiler() {
 	Z="-Os -mminimal-toc -fno-strict-aliasing"  # -O2 makes more code than the 32 MB a branch can cross
 	mkdir -p $B/cc; cd $B/cc || exit 1
-	[ -f Makefile ] || CFLAGS="$Z -std=gnu17" CXXFLAGS="$Z" CFLAGS_FOR_BUILD=-O2 CXXFLAGS_FOR_BUILD=-O2 LDFLAGS_FOR_BUILD= LDFLAGS=-Xlstack=4194304 $SRC/gcc/configure $H --target=$T --prefix=$P --mandir=$P/man --infodir=$P/info --with-gmp=$M --with-mpfr=$M --with-mpc=$M --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld --with-gxx-include-dir=$P/$T/include/c++/16.1.0 --enable-checking=release \
+	[ -f Makefile ] || CFLAGS="$Z -std=gnu17" CXXFLAGS="$Z" CFLAGS_FOR_BUILD=-O2 CXXFLAGS_FOR_BUILD=-O2 LDFLAGS_FOR_BUILD= LDFLAGS=-Xlstack=8388608 $SRC/gcc/configure $H --target=$T --prefix=$P --mandir=$P/man --infodir=$P/info --with-gmp=$M --with-mpfr=$M --with-mpc=$M --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld --with-gxx-include-dir=$P/$T/include/c++/16.1.0 --enable-checking=release \
 		--disable-nls --disable-werror --disable-threads --disable-shared --disable-lto --disable-plugin --disable-multilib --disable-bootstrap --disable-__cxa_atexit --without-isl --without-zstd --disable-fixincludes --disable-gcov --disable-libcc1 --disable-host-pie --disable-host-shared --disable-gcc-changelog > conf.log 2>&1 || fail gcc conf.log
 	make $J all-gcc MAKEINFO=true NOEXCEPTION_FLAGS='-fno-exceptions -fno-rtti' EXTRA_BUILD_FLAGS='CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS=' > make.log 2>&1 && make install-gcc MAKEINFO=true DESTDIR=$O > inst.log 2>&1 || fail gcc make.log; }
 libs() {  # the target libraries are the ones the cross compiler made
