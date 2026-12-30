@@ -3,6 +3,8 @@
 # MachTen's putenv takes a const char *, its unsetenv returns nothing
 sed -i 's/^putenv (char \*str)/putenv (const char *str)/; s/^unsetenv (const char \*name)/mt_unsetenv (const char *name)/' lib/sh/getenv.c
 sed -i '/^#endif.*CAN_REDEFINE_GETENV/i void unsetenv (const char *name) { mt_unsetenv (name); }' lib/sh/getenv.c
+# process substitution: FIFOs in this kernel lose their writers, see the comments in there
+patch -s -p1 < "$HERE/fifo.diff" || exit 1
 # psize.sh measures the pipes of the machine it is built on
 printf 'echo "#define PIPESIZE 4096"; echo "#define HEREDOC_PIPESIZE 512"\n' > builtins/psize.sh
 export CC_FOR_BUILD=gcc CFLAGS_FOR_BUILD='-O1 -w -std=gnu17' bash_cv_job_control_missing=present bash_cv_sys_named_pipes=present bash_cv_func_sigsetjmp=present bash_cv_getcwd_malloc=yes bash_cv_func_strcoll_broken=no bash_cv_dup2_broken=no bash_cv_pgrp_pipe=no bash_cv_must_reinstall_sighandlers=no bash_cv_func_ctype_nonascii=yes bash_cv_printf_a_format=yes bash_cv_wcwidth_broken=no bash_cv_unusable_rtsigs=yes bash_cv_dev_fd=absent bash_cv_dev_stdin=absent

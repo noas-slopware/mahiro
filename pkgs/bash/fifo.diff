@@ -1,0 +1,162 @@
+--- a/subst.c
++++ b/subst.c
+@@ -6023,12 +6023,11 @@
+ 
+   for (i = 0; i < nfifo; i++)
+     {
++      /* No reader? Then its writer may still be waiting for one. */
++      fd = open (fifo_list[i].file, O_WRONLY|O_NONBLOCK);
++      if (fd < 0 && errno == ENXIO && fifo_list[i].proc > 0)
++	kill (fifo_list[i].proc, SIGURG);
+       fifo_list[i].proc = (pid_t)-1;
+-#if defined (O_NONBLOCK)
+-      fd = open (fifo_list[i].file, O_RDWR|O_NONBLOCK);
+-#else
+-      fd = -1;
+-#endif
+       unlink_fifo (i);
+       if (fd >= 0)
+ 	close (fd);
+@@ -6358,9 +6357,64 @@
+    writing or use the write end of the pipe in the child, and dup that
+    file descriptor to fd 1 in the child.  The parent does the opposite. */
+ 
++/* FIFOs in MachTen's kernel (4.4BSD): a process that sleeps in open until the
++   other side comes looks again when it wakes up, and sleeps on, forever, if the
++   other side has written and gone by then. So the child sees to it that nobody
++   has to sleep there, and process_substitute waits until it has done that.
++
++   Writing: with the writer already there, the open of whoever reads returns at
++   once. The second open waits for that reader, and a reader that finds nothing
++   to read waits for us. If the name is gone by then, the reader has already
++   opened the FIFO, and the first descriptor will do. If nobody ever comes, the
++   shell sends SIGURG when it cleans up (unlink_all_fifos). Before and after
++   this open that signal is ignored.
++
++   Reading: with the reader already there, the open of whoever writes returns at
++   once. The first read says that the FIFO has reached its end, because nobody
++   has opened it for writing yet, and makes the kernel forget that. From then on
++   a read waits until something is written or the last writer closes the FIFO. */
++static void
++fifo_unused (int sig)
++{
++  _exit (EXECUTION_SUCCESS);
++}
++
++static int
++open_fifo_in_child (char *pathname, int for_reading, int ready)
++{
++  int fd, fd2, e;
++  char c;
++
++  fd = open (pathname, O_RDONLY|O_NONBLOCK);
++  if (fd < 0)
++    return (fd);
++  if (for_reading)
++    {
++      if (read (fd, &c, 1) != 0)
++	internal_warning ("%s: not at its end", pathname);
++      close (ready);
++      return (fd);
++    }
++  fd2 = open (pathname, O_WRONLY);
++  e = errno;
++  close (fd);
++  if (fd2 >= 0)
++    {
++      signal (SIGURG, fifo_unused);
++      close (ready);
++      fd = open (pathname, O_WRONLY);
++      signal (SIGURG, SIG_DFL);
++      if (fd >= 0)
++	close (fd);
++    }
++  errno = e;
++  return (fd2);
++}
++
+ static char *
+ process_substitute (char *string, int open_for_read_in_child)
+ {
++  int ready[2];
+   char *pathname;
+   int fd, result, rc, function_value;
+   pid_t old_pid, pid;
+@@ -6400,6 +6454,13 @@
+       return ((char *)NULL);
+     }
+ 
++  if (pipe (ready) < 0)
++    {
++      sys_error ("%s", _("cannot make pipe for process substitution"));
++      free (pathname);
++      return ((char *)NULL);
++    }
++
+   old_pid = last_made_pid;
+ 
+ #if defined (JOB_CONTROL)
+@@ -6458,6 +6519,8 @@
+     {
+       sys_error ("%s", _("cannot make child for process substitution"));
+       free (pathname);
++      close (ready[0]);
++      close (ready[1]);
+ #if defined (HAVE_DEV_FD)
+       close (parent_pipe_fd);
+       close (child_pipe_fd);
+@@ -6495,6 +6558,12 @@
+       close (child_pipe_fd);
+ #endif /* HAVE_DEV_FD */
+ 
++      /* nothing is ever written to this, the child just closes it */
++      close (ready[1]);
++      while (read (ready[0], &fd, 1) < 0 && errno == EINTR)
++	;
++      close (ready[0]);
++
+       return (pathname);
+     }
+ 
+@@ -6526,7 +6595,8 @@
+ 
+ #if !defined (HAVE_DEV_FD)
+   /* Open the named pipe in the child. */
+-  fd = open (pathname, open_for_read_in_child ? O_RDONLY : O_WRONLY);
++  close (ready[0]);
++  fd = open_fifo_in_child (pathname, open_for_read_in_child, ready[1]);
+   if (fd < 0)
+     {
+       /* Two separate strings for ease of translation. */
+--- a/lib/sh/zread.c
++++ b/lib/sh/zread.c
+@@ -57,6 +57,29 @@
+ 
+ int zungetc (int);
+ 
++/* When a signal interrupts a read from a FIFO, MachTen's kernel (4.4BSD) forgets
++   that the FIFO has reached its end, and the next read sleeps forever. The
++   writer of a process substitution is our child, so SIGCHLD comes just then. A
++   signal does no harm to select, and after it the read doesn't sleep. */
++#include <sys/stat.h>
++#include <sys/select.h>
++static ssize_t
++fifo_read (int fd, char *buf, size_t len)
++{
++  struct stat st;
++  fd_set r;
++
++  if (fd >= 0 && fd < FD_SETSIZE && fstat (fd, &st) == 0 && S_ISFIFO (st.st_mode))
++    {
++      FD_ZERO (&r);
++      FD_SET (fd, &r);
++      if (select (fd + 1, &r, (fd_set *)0, (fd_set *)0, (struct timeval *)0) < 0)
++	return -1;
++    }
++  return (read (fd, buf, len));
++}
++#define read fifo_read
++
+ /* Provide 16 bytes of pushback whether we are using read or zread. Only used
+    by the read builtin when reading invalid multibyte characters. */
+ #define ZPUSHSIZE 16
