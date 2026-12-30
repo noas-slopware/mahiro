@@ -9,7 +9,15 @@ cp ../pkgman/mihari "$S/bin/mihari"; chmod 755 "$S/bin/mihari"
 s() { sum "$1" | awk '{print $1+0, $2+0}'; }
 # the packages in the order they go in, with checksums. Python and mihari come a second time as a plain tar, to begin with
 rsync -a --delete --exclude=index.json "$R/" "$D/packages/"
-python3 -I -c 'import json,sys; i = json.load(open(sys.argv[1]))["packages"]; f = ["base", "python", "mihari", "zlib"]; print("\n".join(i[n]["file"] for n in f + [n for n in i if n not in f]))' "$R/index.json" > "$D/list"
+python3 -I - "$R/index.json" > "$D/list" <<'P'
+import json, sys
+i = json.load(open(sys.argv[1]))["packages"]; done = []
+def add(n):
+	for d in i[n].get("needs", []): add(d)
+	if n not in done: done.append(n)
+for n in ["mihari", *i]: add(n)  # what a package needs goes in before it
+print("\n".join(i[n]["file"] for n in done))
+P
 tar czf "$D/start.tgz" -C "$U" --format=ustar --owner=0 --group=0 --mode=go-w local/bin/python3.15 local/bin/mihari local/lib/python3.15; s "$D/start.tgz" > "$D/start.sum"
 s "$S/bin/python3.15" >> "$D/start.sum"
 for f in $(cat "$D/list"); do echo "$(s "$D/packages/$f") $f"; done > "$D/packages.sum"
