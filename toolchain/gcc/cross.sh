@@ -15,7 +15,7 @@ sysroot() {  # what MachTen's own headers and libraries lack goes in front of th
 	[ -f $W/lib/libmtcompat.a ] && cp -f $W/lib/libmtcompat.a $W/lib/libatomic.a $X/$T/lib/; :; }
 compiler() {
 	mkdir -p $B/compiler; cd $B/compiler || exit 1
-	[ -f Makefile ] || MAKEINFO=true $SRC/gcc/configure --prefix=$X --target=$T --with-sysroot=$W/cross/sysroot --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld \
+	[ -f Makefile ] || CFLAGS_FOR_TARGET=-O2 CXXFLAGS_FOR_TARGET=-O2 MAKEINFO=true $SRC/gcc/configure --prefix=$X --target=$T --with-sysroot=$W/cross/sysroot --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld \
 		--disable-nls --disable-werror --disable-threads --disable-shared --disable-lto --disable-plugin --disable-multilib --disable-bootstrap --disable-__cxa_atexit --without-isl --without-zstd --disable-fixincludes \
 		--disable-gcov --disable-libssp --disable-libquadmath --disable-libatomic --disable-libgomp --disable-libitm --disable-libsanitizer --disable-libvtv --disable-libcc1 --disable-libstdcxx-pch --disable-libstdcxx-backtrace --disable-libstdcxx-filesystem-ts > conf.log 2>&1 || fail gcc conf.log
 	make $J all-gcc MAKEINFO=true > make.log 2>&1 && make install-gcc MAKEINFO=true > inst.log 2>&1 || fail gcc make.log; }

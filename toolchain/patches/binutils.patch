@@ -160,6 +160,34 @@
  		  || section == bfd_und_section_ptr)
  		flag = XCOFF_REF_REGULAR;
  	      else
+@@ -2557,13 +2566,26 @@
+ static bool
+ xcoff_link_check_archive_element (bfd *abfd,
+ 				  struct bfd_link_info *info,
+-				  struct bfd_link_hash_entry *h ATTRIBUTE_UNUSED,
++				  struct bfd_link_hash_entry *h,
+ 				  const char *name ATTRIBUTE_UNUSED,
+ 				  bool *pneeded)
+ {
+   bool keep_syms_p;
+   bfd *oldbfd;
+ 
++  /* A shared object has this symbol already.  Such symbols stay undefined, so
++     the generic code asks again for each of them, every time an archive is
++     named, and reading all the symbols of the member each time takes half a
++     minute on a slow machine.  */
++  if (h != NULL
++      && h->type == bfd_link_hash_undefined
++      && info->output_bfd->xvec == abfd->xvec
++      && (((struct xcoff_link_hash_entry *) h)->flags & XCOFF_DEF_DYNAMIC) != 0)
++    {
++      *pneeded = false;
++      return true;
++    }
++
+   keep_syms_p = (obj_coff_external_syms (abfd) != NULL);
+   if (!_bfd_coff_get_external_symbols (abfd))
+     return false;
 --- a/binutils/binutils/configure
 +++ b/binutils/binutils/configure
 @@ -16506,7 +16506,7 @@
