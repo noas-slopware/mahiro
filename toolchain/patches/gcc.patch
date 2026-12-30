@@ -27,6 +27,18 @@
  
        /* If preprocessing assembly language, accept any of the C-family
  	 front end options since the driver may pass them through.  */
+@@ -1097,7 +1101,11 @@
+ 
+   /* Declone C++ 'structors if -Os.  */
+   if (flag_declone_ctor_dtor == -1)
++#ifdef TARGET_MACHTEN  /* the shared body needs COMDAT groups, XCOFF has none */
++    flag_declone_ctor_dtor = 0;
++#else
+     flag_declone_ctor_dtor = optimize_size;
++#endif
+ 
+   if (flag_abi_compat_version == 1)
+     {
 --- a/gcc/gcc/collect2.cc
 +++ b/gcc/gcc/collect2.cc
 @@ -58,7 +58,7 @@
@@ -40,7 +52,7 @@
  #endif
 --- a/gcc/gcc/config/rs6000/machten.h
 +++ b/gcc/gcc/config/rs6000/machten.h
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,116 @@
 +/* Power MachTen 4.1.4: 4.4BSD in a Mac OS application. XCOFF objects, PEF programs.
 +   Goes after xcoff.h and macos.h.  */
 +
@@ -128,8 +140,9 @@
 +#define LIB_SPEC "-lmtcompat -lm -lc"
 +#undef LIBGCC_SPEC
 +#define LIBGCC_SPEC "-lgcc"
++/* libgcc first: Tenon's libc has helpers of the same names from gcc 2.8, and its __ffsdi2 returns something else.  */
 +#undef LINK_GCC_C_SEQUENCE_SPEC
-+#define LINK_GCC_C_SEQUENCE_SPEC "-lmtcompat -lm -lc -lgcc -lmtcompat -lc -l:InterfaceLib.a"
++#define LINK_GCC_C_SEQUENCE_SPEC "-lgcc -lmtcompat -lm -lc -lgcc -lmtcompat -lc -l:InterfaceLib.a"
 +
 +/* Tenon's own option for the stack.  A program that needs more than it asked for takes the Mac down, and Tenon's
 +   36 KB is far too little for anything written since, so the default is 256 KB.  */

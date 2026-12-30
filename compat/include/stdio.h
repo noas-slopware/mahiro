@@ -20,7 +20,6 @@ int vfscanf(FILE *, const char *, va_list);
 #define putc_unlocked(c, f) putc(c, f)
 #define getchar_unlocked() getchar()
 #define putchar_unlocked(c) putchar(c)
-#define fopen_unlocked fopen
 #ifdef __cplusplus
 }
 #endif
