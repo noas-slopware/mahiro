@@ -5,6 +5,9 @@ mkdir -p "$D/packages" "$S/sbin" "$S/etc" "$S/share/doc/saner"
 ../toolchain/mtcc -O2 -w newseed.c -o "$S/sbin/newseed" && cp ../tenon-fixes/fix-otsocketlib "$S/sbin/" && chmod 755 "$S/sbin/fix-otsocketlib" || exit 1
 cp home/saner.csh home/saner.sh home/light.sed home/xinitrc.sed home/Xresources.light home/Xmodmap "$S/etc/"; cp ../README.md "$S/share/doc/saner/README"
 cp ../pkgman/mihari "$S/bin/mihari"; chmod 755 "$S/bin/mihari"
+# Tenon's /bin/sh doesn't know ${0##*/}, so scripts run with dash. And egrep and fgrep don't need to complain
+find "$S/bin" "$S/sbin" "$S/libexec" -type f -size -200k -exec grep -IlE -m1 '^#! ?/bin/sh' {} + | while read f; do sed -i '1s,^#! */bin/sh,#!/usr/local/bin/dash,' "$f"; done
+sed -i '/obsolescent/d; /^cmd=/d' "$S/bin/egrep" "$S/bin/fgrep"
 ../toolchain/selfloop.py "$U" && ../pkgs/mkrepo.py "$@" || exit 1; [ "$1" = -n ] && exit
 s() { sum "$1" | awk '{print $1+0, $2+0}'; }
 # the packages in the order they go in, with checksums. Python and mihari come a second time as a plain tar, to begin with

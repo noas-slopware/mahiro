@@ -19,6 +19,10 @@ if e := [p for p in own if not own[p]]: sys.exit('empty: ' + ' '.join(e))
 if '-n' in sys.argv: sys.exit('\n'.join(f'{p}: {len(own[p])}' for p in own))
 for p in T.values():
 	for n in p.get('needs', []): assert n in T, n
+def first(f):
+	with open(f, 'rb') as o: return o.read(40)
+for p, fs in own.items():
+	if p != 'dash' and 'dash' not in T[p].get('needs', []) and (l := [f for f in fs if not os.path.islink(f'{S}/{f}') and first(f'{S}/{f}').startswith(b'#!/usr/local/bin/dash')]): sys.exit(f'{p} needs dash: ' + ' '.join(l))
 os.makedirs(R, exist_ok=True); idx = {}; new = 0
 old = json.load(open(R + '/index.json'))['packages'] if os.path.exists(R + '/index.json') else {}
 link = {}  # one file with several names: the longest name is the file, the others are links to it

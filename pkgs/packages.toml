@@ -55,7 +55,7 @@ files = ["bin/git*", "bin/scalar", "libexec/git-core/*", "share/git-core/*", "sh
 version = "8.24.0-1"
 about = "Downloads, checks certificates"
 home = "https://curl.se"
-needs = ["base"]
+needs = ["dash", "base"]
 files = ["bin/curl", "bin/wcurl", "include/curl/*", "lib/libcurl*", "man/man*/curl*", "man/man*/wcurl*", "man/man3/*url*", "man/man3/CURL*", "man/man3/libcurl*"]
 [mosaic]
 version = "2.7ck13-1"
@@ -101,12 +101,13 @@ files = ["bin/tclsh*", "bin/wish*", "lib/tcl*", "lib/tk*", "lib/libtcl*", "lib/l
 version = "415-1"
 about = "Terminal for X: UTF-8, 256 colours, Korean and Japanese"
 home = "https://invisible-island.net/xterm/"
-needs = ["base"]
+needs = ["dash", "base"]
 files = ["bin/xterm", "bin/uxterm", "bin/koi8rxterm", "bin/resize", "share/app-defaults/*", "share/fonts/*", "man/man1/*xterm*", "man/man1/resize*"]
 [vim]
 version = "9.2.1629-1"
 about = "Vi improved"
 home = "https://www.vim.org"
+needs = ["dash"]
 files = ["bin/vim*", "bin/ex", "bin/view", "bin/rview", "bin/rvim", "bin/xxd", "share/vim/*", "man/man1/vim*", "man/man1/ex.1", "man/man1/view*", "man/man1/r*vi*", "man/man1/xxd*", "man/man1/evim*"]
 [nano]
 version = "9.4-1"
@@ -117,6 +118,7 @@ files = ["bin/nano", "bin/rnano", "share/nano/*", "share/doc/nano/*", "man/man*/
 version = "710-1"
 about = "Pager"
 home = "https://www.greenwoodsoftware.com/less/"
+needs = ["dash"]
 files = ["bin/less*", "libexec/less*", "man/man*/less*"]
 [tcsh]
 version = "6.24.16-1"
@@ -148,16 +150,19 @@ files = ["bin/sed", "man/man1/sed*", "info/sed*"]
 version = "3.12-1"
 about = "GNU grep"
 home = "https://www.gnu.org/software/grep/"
+needs = ["dash"]
 files = ["bin/*grep", "man/man1/*grep*", "info/grep*"]
 [gawk]
 version = "5.4.2-1"
 about = "GNU awk"
 home = "https://www.gnu.org/software/gawk/"
+needs = ["dash"]
 files = ["bin/*awk*", "libexec/awk/*", "share/awk/*", "etc/profile.d/gawk*", "include/gawkapi.h", "lib/gawk/*", "man/man*/*awk*", "man/man1/pm-gawk*", "info/*awk*"]
 [findutils]
 version = "4.11.0-1"
 about = "find, xargs, locate"
 home = "https://www.gnu.org/software/findutils/"
+needs = ["dash"]
 files = ["bin/find", "bin/xargs", "bin/locate", "bin/updatedb", "libexec/frcode", "man/man*/find.*", "man/man*/xargs*", "man/man*/locate*", "man/man*/updatedb*", "info/find*"]
 [diffutils]
 version = "3.12-1"
@@ -178,11 +183,13 @@ files = ["bin/gtar", "libexec/grmt", "man/man*/*tar*", "man/man*/*rmt*", "info/t
 version = "1.15-1"
 about = "GNU gzip"
 home = "https://www.gnu.org/software/gzip/"
+needs = ["dash"]
 files = ["bin/gzip", "bin/gunzip", "bin/gzexe", "bin/uncompress", "bin/zcat", "bin/zcmp", "bin/zdiff", "bin/zforce", "bin/zless", "bin/zmore", "bin/znew", "man/man1/g*zip*", "man/man1/gzexe*", "man/man1/z*", "man/man1/uncompress*", "info/gzip*"]
 [xz]
 version = "5.8.5-1"
 about = "xz and lzma"
 home = "https://tukaani.org/xz/"
+needs = ["dash"]
 files = ["bin/xz*", "bin/lz*", "bin/unxz", "bin/unlzma", "include/lzma*", "lib/liblzma*", "man/man1/xz*", "man/man1/lz*", "man/man1/un*", "share/doc/xz/*"]
 [bzip2]
 version = "1.0.8-1"
