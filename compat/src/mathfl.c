@@ -123,3 +123,4 @@ long double remquol(long double x, long double y, int *q) { return remquo(x, y, 
 long double modfl(long double x, long double *i) { double d; x = modf(x, &d); *i = d; return x; }
 long double nanl(const char *s) { return nan(s); }
 long double nexttowardl(long double x, long double y) { return nextafter(x, y); }
+double remainder(double x, double y) { int q; return remquo(x, y, &q); }  /* Tenon has only drem */

@@ -6,13 +6,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* The whole printf family comes from libmtcompat: C99 formats, %lld, %zu */
+/* The whole printf and scanf families come from libmtcompat: C99 formats, %lld, %zu */
 int asprintf(char **, const char *, ...); int vasprintf(char **, const char *, va_list);
 ssize_t getline(char **, size_t *, FILE *); ssize_t getdelim(char **, size_t *, int, FILE *);
 int dprintf(int, const char *, ...); int vdprintf(int, const char *, va_list);
 int fseeko(FILE *, off_t, int); off_t ftello(FILE *);
 #undef vfscanf  /* theirs is a macro */
-int vfscanf(FILE *, const char *, va_list);
+int vfscanf(FILE *, const char *, va_list); int vsscanf(const char *, const char *, va_list); int vscanf(const char *, va_list);
 #define flockfile(f) ((void)(f))
 #define funlockfile(f) ((void)(f))
 #define ftrylockfile(f) ((void)(f), 0)

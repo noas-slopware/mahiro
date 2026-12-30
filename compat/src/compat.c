@@ -183,8 +183,6 @@ unsigned long long strtoull(const char *s, char **e, int b) { return strtouq(s, 
 long long atoll(const char *s) { return strtoq(s, 0, 10); }
 long long llabs(long long x) { return x < 0 ? -x : x; }
 lldiv_t lldiv(long long a, long long b) { lldiv_t r = { a / b, a % b }; return r; }
-float strtof(const char *s, char **e) { return strtod(s, e); }
-long double strtold(const char *s, char **e) { return strtod(s, e); }
 
 /* ---- memory and strings ---- */
 void *reallocarray(void *p, size_t a, size_t b) { if (b && a > (size_t)-1 / b) { errno = ENOMEM; return 0; } return realloc(p, a * b); }
@@ -324,4 +322,3 @@ const char *gai_strerror(int e) {
 /* 4.4BSD can only tell a process its own group */
 pid_t getpgid(pid_t p) { if (p == 0 || p == getpid()) return getpgrp(); errno = EPERM; return -1; }
 int mt_usleep(unsigned u) { struct timespec t; t.tv_sec = u / 1000000; t.tv_nsec = u % 1000000 * 1000; return nanosleep(&t, 0); }
-int vfscanf(FILE *f, const char *s, va_list a) { return __svfscanf(f, s, a); }
