@@ -1,7 +1,7 @@
 #!/bin/sh
 . "$(dirname "$0")/../common.sh"; HP=$B/perl-host
 # a perl of the same version for this machine does the building
-[ -x $HP/miniperl ] || { mkdir -p $HP; rsync -a --delete $W/w/perl-5.6.2/ $HP/; cd $HP; (env -u CC -u CFLAGS -u CPPFLAGS -u LDFLAGS -u AR -u LD -u NM -u RANLIB sh Configure -des -Dcc="gcc -std=gnu89 -w -fpermissive -fcommon -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks" -Doptimize=-O1 -Dusrinc=/usr/include -Dlibs='-lm -lcrypt' -Uusedl -Dglibpth=/usr/lib -Uusenm -Dcf_email=a@b -Dperladmin=a@b -Dmyhostname=h -Dmydomain=.local; python3 "$HERE/fixmk.py"; make $J miniperl) > build.log 2>&1 < /dev/null; [ -x miniperl ] || { tail build.log; exit 1; }; }
+[ -x $HP/miniperl ] || { mkdir -p $HP; rsync -a --delete $W/w/perl-5.6.2/ $HP/; cd $HP; (env -u CC -u CFLAGS -u CPPFLAGS -u LDFLAGS -u AR -u LD -u NM -u RANLIB sh Configure -des -Dcc="gcc -std=gnu89 -w -fpermissive -fcommon -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks" -Doptimize=-O1 -Dusrinc=/usr/include -Dlibs='-lm -lcrypt' -Uusedl -Dglibpth=/usr/lib -Uusenm -Dcf_email=a@b -Dperladmin=a@b -Dmyhostname=h -Dmydomain=.local; python3 "$HERE/fixmk.py" host; touch makefile x2p/makefile; make $J miniperl) > build.log 2>&1 < /dev/null; [ -x miniperl ] || { tail build.log; exit 1; }; }
 src perl-5.6.2; chmod -R u+w .; sed -e "s#@REPO@#$REPO#g; s#@WORK@#$W#g" "$HERE/config.sh.in" > config.sh
 ( sh Configure -S; make depend ) < /dev/null > conf.log 2>&1; python3 "$HERE/fixmk.py"; touch makefile x2p/makefile
 sed -i -E "s#^\#define (CPPSTDIN|CPPRUN) .*#\#define \1 \"gcc -E\"#" config.h  # what perl -P calls on MachTen
