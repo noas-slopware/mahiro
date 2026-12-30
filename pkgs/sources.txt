@@ -1,0 +1,22 @@
+# folder in w/	sha256	address
+dash-0.5.13.6	26aac476f476cef391c600cb064417d82a5465d8fc7c4fd56158c276e86538c1	http://gondor.apana.org.au/~herbert/dash/files/dash-0.5.13.6.tar.gz
+zlib-1.4	02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584	https://zlib.net/zlib-1.4.tar.gz
+ncurses-6.6	355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11	https://invisible-mirror.net/archives/ncurses/ncurses-6.6.tar.gz
+mbedtls-3.6.8	bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b	https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
+less-710	d1008fb78dcae1323ddab664bcb352a61f022b1b131bd8018548e021d975ec7a	https://www.greenwoodsoftware.com/less/less-710.tar.gz
+tcsh-6.24.16	4208cf4630fb64d91d81987f854f9570a5a0e8a001a92827def37d0ed8f37364	https://astron.com/pub/tcsh/tcsh-6.24.16.tar.gz
+nano-9.4	9051f8481a2b153f16ea5266e54def460271403b9973571bcc117cf3c4d98bc1	https://www.nano-editor.org/dist/v9/nano-9.4.tar.gz
+vim-9.2.1629	d26fbef63a35f66018ef56f5b6fa910dc0c188977e198b6aa8173f51a67fd57e	https://github.com/vim/vim/archive/refs/tags/v9.2.1629.tar.gz
+curl-8.24.0	879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4	https://curl.se/download/curl-8.24.0.tar.gz
+cacert.pem	e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12	https://curl.se/ca/cacert-2026-12-03.pem
+cryanc-2.2	2fa267ab96305d04b6144251f3a0fd7008aecae00aef43be0fb9bc2a75db0a7f	https://github.com/classilla/cryanc/archive/refs/tags/2.2.tar.gz
+openssh-10.7p1	16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460	https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.7p1.tar.gz
+dropbear-2026.95	931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36	https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+perl-5.6.2	a5e66f6ebf701b0567f569f57cae82abf5ce57af70a2b45ae71323b61f49134e	https://www.cpan.org/src/5.0/perl-5.6.2.tar.gz
+git-2.56.1	fd0c0495427dc9ac445fdced8e36bb5eb6f233a14da5db3c6dfd8dcfa7f85761	https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.gz
+xterm-415	e49e735169ce84f1f9e389f5e84862740f0cc98711bb81f6b9260e41990bd989	https://invisible-island.net/archives/xterm/xterm-415.tgz
+fontsrc	79abe361f58bb21ade9f565898e486300ce1cc621d5285bec26e14b6a8618fed	https://www.x.org/releases/individual/font/font-misc-misc-1.1.3.tar.xz
+bdftopcf	bc60be5904330faaa3ddd2aed7874bee2f29e4387c245d6787552f067eb0523a	https://www.x.org/releases/individual/app/bdftopcf-1.1.2.tar.xz
+jpeg-9f	04705c110cb2469caa79fb71fba3d7bf834914706e9641a4589485c1f832565b	https://www.ijg.org/files/jpegsrc.v9f.tar.gz
+libpng-1.6.50	4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307	https://download.sourceforge.net/libpng/libpng-1.6.50.tar.xz
+mosaic27ck13	e73857657f48d31b593a5b22ec51e19dea06707fb510a1bb6ba0b0282eaf4a3f	http://www.floodgap.com/retrotech/machten/mosaic/mosaic27ck13.tar.gz
