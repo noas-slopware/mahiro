@@ -1,7 +1,7 @@
 #!/bin/sh
 # New programs for Power MachTen 4.1.4, in /opt/saner. Run as root in MachTen, from the folder this file is in:
 #	sh setup			install or update
-#	sh setup undo			put the changed files back (the programs stay in /opt, unused)
+#	sh setup undo [NAME]		put the changed files back (the programs stay in /opt, unused)
 #	sh setup user NAME		let another user have them too
 #	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop, lost logins
 #	sh setup net undo		put Tenon's own OTSocketLib back
@@ -76,7 +76,7 @@ user)
 	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
 	echo "done, $2 has the new programs at the next login"; exit 0 ;;
 '') ;;
-*) die "setup, setup undo or setup user NAME" ;;
+*) die "setup, setup undo, setup user NAME, setup undo NAME, setup net or setup net undo" ;;
 esac
 
 [ -f "$K/saner.tgz" -a -f "$K/saner.sum" -a -f "$K/files.sum" ] || die "saner.tgz, saner.sum or files.sum is missing next to setup"

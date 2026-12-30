@@ -16,7 +16,7 @@ Cross-built with GCC 16 for Tenon's 4.4BSD on Mac OS 9. Everything lands in `/op
 Copy `dist/` over, then in it:
 
 	sh setup			install or update
-	sh setup undo			put the changed files back
+	sh setup undo [NAME]		put the changed files back
 	sh setup user NAME		let another user have them
 	sh setup net			fix Tenon's OTSocketLib (see below)
 	sh setup net undo		put Tenon's own back
