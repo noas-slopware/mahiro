@@ -1,0 +1,141 @@
+#!/opt/saner/bin/perl
+# Fix lost bytes in Tenon's OTSocketLib (Power MachTen 4.1.4). Works on your own copy.
+#   fix-otsocketlib OLD NEW       (OLD as MachTen shows it, resource fork included)
+#
+# BSD's soreceive() runs at splnet: it takes data off the receive queue while the network side
+# is held off. Tenon's version has no splnet at all, and Open Transport's notifier can interrupt
+# it anywhere. If data arrives after soreceive saw an empty queue but before it writes the queue
+# head back, the new data is dropped. This puts the splnet/splx calls back where BSD has them,
+# with the library's own mysplnet/mysplx, the way its accept() and connect() already do.
+#
+# Second, uploads that stop forever. When the process is inside OTRcv and the "data arrived" event
+# comes, the handler's own OTRcv fails, the event is used up and nobody reads again. Now only one of
+# them receives at a time, and the first goes round again if an event came in meanwhile.
+#
+# Third, lost connections. When several arrive at once, OTAccept fails with "look at the
+# listener first". Tenon's handler then looks at the new endpoint instead of the listener, and the
+# connection hangs, with all the ones behind it. Now it takes the waiting events off the listener
+# and tries again, and the next accept starts only after the last one is completely done.
+use strict;
+die "usage: fix-otsocketlib OLD NEW\n" unless @ARGV == 2;
+my ($src, $dst) = @ARGV; my ($CALLUPP, $UIOMOVE) = (0xdcf8, 0xe268);
+local $/; open(F, "< $src") or die "$src: $!\n"; binmode F; my $f = <F>; close F;
+sub bad { die "$src: $_[0], nothing written\n" }
+# AppleSingle: the data fork is entry 1, and the last one here
+bad("not an AppleSingle file") unless unpack('N', $f) == 0x51600;
+my ($n, $e, $o, $l) = unpack('n', substr($f, 24, 2));
+for my $i (0 .. $n - 1) { my ($id, $a, $b) = unpack('N3', substr($f, 26 + 12 * $i, 12)); ($e, $o, $l) = ($i, $a, $b) if $id == 1 }
+my $d = substr($f, $o, $l);
+bad("already fixed") if $l > 128000;
+bad("not the OTSocketLib of 4.1.4") unless $l == 67819 && $o + $l == length $f && unpack('%32C*', $d) == 4853585;
+my @h = unpack('N6C4', substr($d, 40, 28)); my $c = substr($d, $h[5], $h[4]);
+$c .= "\0" while length($c) % 16;
+
+sub w { $c .= pack('N', $_[0]) }
+sub lwz { w(32 << 26 | $_[0] << 21 | $_[2] << 16 | $_[1]) }
+sub stw { w(36 << 26 | $_[0] << 21 | $_[2] << 16 | $_[1]) }
+sub li { w(14 << 26 | $_[0] << 21 | $_[1]) }
+sub mr { w(31 << 26 | $_[1] << 21 | $_[0] << 16 | $_[1] << 11 | 444 << 1) }
+sub rel { 18 << 26 | ($_[1] - $_[0]) & 0x3fffffc | ($_[2] || 0) }
+sub b { w(rel(length $c, $_[0])) }
+sub bl { w(rel(length $c, $_[0], 1)); lwz(2, 20, 1) }
+sub splnet { lwz(3, 508, 2); li(4, 49); lwz(3, 0, 3); bl($CALLUPP); stw(3, 60, 1) }
+sub splx { lwz(3, 504, 2); lwz(5, 60, 1); li(4, 193); lwz(3, 0, 3); bl($CALLUPP) }
+sub hook { my ($at, $old) = @_; bad(sprintf 'wrong code at %x', $at) unless unpack('N', substr($c, $at, 4)) == $old;
+    substr($c, $at, 4) = pack('N', rel($at, length $c)) }
+
+# after sblock: go to splnet, then look at the queue
+hook(0x1234, 0x83f80042); splnet(); lwz(31, 66, 24); b(0x1238);
+# copy out to the process at normal level
+hook(0x1678, rel(0x1678, $UIOMOVE, 1));
+splx(); lwz(0, 12, 31); mr(4, 16); mr(5, 25); w(0x7c60d214); bl($UIOMOVE); mr(29, 3); splnet(); b(0x1684);
+# back from sbwait: error return or start again, both at normal level
+hook(0x130c, 0x7c7d1b79); mr(29, 3); splx(); w(0x2c1d0000); b(0x1310);
+# interrupted while waiting for all the data
+hook(0x18ac, 0x38600000); splx(); li(3, 0); b(0x19e4);
+# done with the queue; asking the protocol for more data must run at normal level, or it never comes
+hook(0x1964, 0xa81c0008); splx(); w(0xa81c0008); b(0x1968);
+# the way out (after an error splx is still due; doing it twice is harmless)
+hook(0x19e0, 0x7fa3eb78); splx(); mr(3, 29); b(0x19e4);
+
+
+# labels and branches for the longer pieces below
+my (%at, @fix);
+sub lab { $at{$_[0]} = length $c }
+sub to { push @fix, [length $c, $_[0]]; w($_[1]) }                      # branch word, target filled in later
+sub cmpwi { w(11 << 26 | $_[0] << 16 | $_[1] & 0xffff) }
+sub cmpw { w(31 << 26 | $_[0] << 16 | $_[1] << 11) }
+sub addi { w(14 << 26 | $_[0] << 21 | $_[1] << 16 | $_[2]) }
+sub patch { my ($at, $old, $new) = @_; bad(sprintf 'wrong code at %x', $at) unless unpack('N', substr($c, $at, 4)) == $old; substr($c, $at, 4) = pack('N', $new) }
+my ($B, $BEQ, $BNE) = (0x48000000, 0x41820000, 0x40820000);
+my ($NEW, $LSN, $CALL) = (30, 28, 31);                                  # new endpoint, listener, waiting call
+%at = (accept => 0x94bc, good => 0x9528, out => 0x95a0, advance => 0x946c);
+
+# receive: one at a time. Two new words at the end of the endpoint: 336 running, 340 go again
+patch(0x9640, 0x3880014c, 0x38800158);                                  # clear them too in a new endpoint
+hook(0x8068, 0x7c0802a6);
+w(0x7c0802a6); stw(0, 8, 1); w(0x9421ffc0); stw(3, 56, 1);
+lwz(0, 336, 3); cmpwi(0, 0); to('missed', $BNE);
+lab('again');
+li(0, 1); stw(0, 336, 3); w(rel(length $c, (length $c) + 32, 1));       # call the old code, below
+lwz(3, 56, 1); li(0, 0); stw(0, 336, 3);
+lwz(0, 340, 3); cmpwi(0, 0); to('done', $BEQ);
+to('redo', $B);
+w(0x7c0802a6); b(0x806c);
+lab('redo'); li(0, 0); stw(0, 340, 3); to('again', $B);
+lab('missed'); li(0, 1); stw(0, 340, 3);
+lab('done'); lwz(0, 72, 1); addi(1, 1, 64); w(0x7c0803a6); w(0x4e800020);
+
+# "accept running" stays set until both completion events are in (it was cleared before OTAccept)
+patch(0x94d8, 0x540004e2, 0x60000000);
+patch(0x9248, 0x54600524, 0x54600522);
+patch(0x9588, 0x54600566, 0x54600562);
+patch(0x9564, 0x4800003c, rel(0x9564, 0x946c));                         # refused one: go on with the next
+hook(0x9234, 0x60000000); lab('failed');
+lwz(0, 16, $NEW); w(0x54000562); stw(0, 16, $NEW); to('advance', $B);
+patch(0x9228, 0x40820244, 0x40820000 | $at{failed} - 0x9228);
+
+hook(0x94f0, 0x2c030000);
+cmpwi(3, 0); to('good', $BEQ);
+cmpwi(3, -3158); to('fail', $BNE);
+lwz(3, 24, $LSN); bl(0xde60);                                           # OTLook
+cmpwi(3, 1); to('listen', $BEQ); cmpwi(3, 16); to('fail', $BNE);
+# a waiting caller hung up
+li(0, 0); stw(0, 212, 1); stw(0, 216, 1); stw(0, 220, 1);
+lwz(3, 24, $LSN); addi(4, 1, 212); bl(0xdd58);                          # OTRcvDisconnect
+cmpwi(3, 0); to('out', $BNE);
+lwz(4, 228, 1); mr(3, $LSN); bl(0x8b90);                                # off the waiting list
+lwz(5, 200, $LSN); cmpwi(5, 0); to('abort', $BEQ);
+lwz(5, 0, 5); lwz(5, 40, 5); lwz(0, 156, $NEW); cmpw(5, 0); to('accept', $BEQ); to('next', $B);
+# more callers: put them on the waiting list
+lab('listen');
+lwz($CALL, 196, $LSN); cmpwi($CALL, 0); to('out', $BEQ);
+lwz(3, 24, $LSN); addi(4, $CALL, 4); bl(0xdf98);                        # OTListen
+cmpwi(3, 0); to('accept', $BNE);
+lwz(0, 0, $CALL); stw(0, 196, $LSN); lwz(3, 200, $LSN); cmpwi(3, 0); to('first', $BEQ);
+lwz(0, 0, 3); stw(0, 0, $CALL); stw($CALL, 0, 3); to('tail', $B);
+lab('first'); stw($CALL, 0, $CALL);
+lab('tail'); stw($CALL, 200, $LSN); to('listen', $B);
+# this caller cannot be accepted: refuse it, use the new endpoint for the next one
+lab('fail');
+lwz(5, 200, $LSN); cmpwi(5, 0); to('abort', $BEQ);
+lwz($CALL, 0, 5); lwz(5, 40, $CALL); lwz(0, 156, $NEW); cmpw(5, 0); to('next', $BNE);
+lwz(3, 24, $LSN); addi(4, $CALL, 4); bl(0xe010);                        # OTSndDisconnect
+mr(3, $LSN); bl(0x8b5c);
+lab('next');
+lwz(5, 200, $LSN); cmpwi(5, 0); to('abort', $BEQ);
+lwz(5, 0, 5);
+for my $i (0 .. 3) { lwz(0, 44 + 4 * $i, 5); stw(0, 88 + 4 * $i, $NEW) }
+lwz(0, 40, 5); stw(0, 156, $NEW); to('accept', $B);
+# nobody left: drop the new socket
+lab('abort');
+lwz(0, 16, $LSN); w(0x54000562); stw(0, 16, $LSN);
+lwz(3, 4, $NEW); lwz(3, 24, 3); bl(0x6a8); to('out', $B);
+for (@fix) { my ($p, $l) = @$_; my $w = unpack('N', substr($c, $p, 4)); my $m = $w >> 26 == 18 ? 0x3fffffc : 0xfffc;
+    substr($c, $p, 4) = pack('N', $w | ($at{$l} - $p) & $m) }
+
+$d .= "\0" while length($d) % 16;
+substr($d, 40, 28) = pack('N6C4', $h[0], $h[1], (length $c) x 3, length $d, @h[6 .. 9]); $d .= $c;
+substr($f, $o) = $d; substr($f, 26 + 12 * $e, 12) = pack('N3', 1, $o, length $d);
+open(F, "> $dst") or die "$dst: $!\n"; binmode F; print F $f; close F or die "$dst: $!\n";
+print "$dst: fixed\n";
