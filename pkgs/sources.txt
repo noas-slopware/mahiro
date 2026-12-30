@@ -16,7 +16,7 @@ perl-5.6.2	a5e66f6ebf701b0567f569f57cae82abf5ce57af70a2b45ae71323b61f49134e	http
 git-2.56.1	fd0c0495427dc9ac445fdced8e36bb5eb6f233a14da5db3c6dfd8dcfa7f85761	https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.gz
 xterm-415	e49e735169ce84f1f9e389f5e84862740f0cc98711bb81f6b9260e41990bd989	https://invisible-island.net/archives/xterm/xterm-415.tgz
 fontsrc	79abe361f58bb21ade9f565898e486300ce1cc621d5285bec26e14b6a8618fed	https://www.x.org/releases/individual/font/font-misc-misc-1.1.3.tar.xz
-bdftopcf	bc60be5904330faaa3ddd2aed7874bee2f29e4387c245d6787552f067eb0523a	https://www.x.org/releases/individual/app/bdftopcf-1.1.2.tar.xz
+bdftopcf	bc60be5904330faaa3ddd2aed7874bee2f29e4387c245d6787552f067eb0523a	https://www.x.org/releases/individual/util/bdftopcf-1.1.2.tar.xz
 jpeg-9f	04705c110cb2469caa79fb71fba3d7bf834914706e9641a4589485c1f832565b	https://www.ijg.org/files/jpegsrc.v9f.tar.gz
 libpng-1.6.50	4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307	https://download.sourceforge.net/libpng/libpng-1.6.50.tar.xz
 mosaic27ck13	e73857657f48d31b593a5b22ec51e19dea06707fb510a1bb6ba0b0282eaf4a3f	http://www.floodgap.com/retrotech/machten/mosaic/mosaic27ck13.tar.gz
