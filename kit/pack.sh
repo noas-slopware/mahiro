@@ -5,7 +5,7 @@ mkdir -p "$D/packages" "$S/sbin" "$S/etc" "$S/share/doc/saner"
 ../toolchain/mtcc -O2 -w newseed.c -o "$S/sbin/newseed" && cp ../tenon-fixes/fix-otsocketlib "$S/sbin/" && chmod 755 "$S/sbin/fix-otsocketlib" || exit 1
 cp home/saner.csh home/saner.sh home/light.sed home/xinitrc.sed home/Xresources.light home/Xmodmap "$S/etc/"; cp ../README.md "$S/share/doc/saner/README"
 cp ../pkgman/mihari "$S/bin/mihari"; chmod 755 "$S/bin/mihari"
-../pkgs/mkrepo.py "$@" || exit 1; [ "$1" = -n ] && exit
+../toolchain/selfloop.py "$U" && ../pkgs/mkrepo.py "$@" || exit 1; [ "$1" = -n ] && exit
 s() { sum "$1" | awk '{print $1+0, $2+0}'; }
 # the packages in the order they go in, with checksums. Python and mihari come a second time as a plain tar, to begin with
 rsync -a --delete --exclude=index.json "$R/" "$D/packages/"

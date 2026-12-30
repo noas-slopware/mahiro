@@ -322,3 +322,6 @@ const char *gai_strerror(int e) {
 /* 4.4BSD can only tell a process its own group */
 pid_t getpgid(pid_t p) { if (p == 0 || p == getpid()) return getpgrp(); errno = EPERM; return -1; }
 int mt_usleep(unsigned u) { struct timespec t; t.tv_sec = u / 1000000; t.tv_nsec = u % 1000000 * 1000; return nanosleep(&t, 0); }
+intmax_t strtoimax(const char *s, char **e, int b) { return strtoll(s, e, b); }
+uintmax_t strtoumax(const char *s, char **e, int b) { return strtoull(s, e, b); }
+intmax_t imaxabs(intmax_t n) { return n < 0 ? -n : n; }

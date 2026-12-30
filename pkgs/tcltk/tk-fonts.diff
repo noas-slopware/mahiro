@@ -1,0 +1,58 @@
+--- a/unix/tkUnixFont.c
++++ b/unix/tkUnixFont.c
+@@ -2331,6 +2331,13 @@
+ 	    continue;
+ 	}
+ 	n = (hi - minHi) * scale + lo - minLo;
++	/* A Unicode font whose characters are all the same size, and that says
++	 * some are missing, can't say which. Don't believe it has Korean or
++	 * Japanese: the fonts with a character set of their own know. */
++	if ((widths == NULL) && !fontStructPtr->all_chars_exist && (i >= 0x1100)
++		&& (strcmp(Tcl_GetEncodingName(encoding), "ucs-2be") == 0)) {
++	    continue;
++	}
+ 	if ((widths == NULL) || (widths[n].width + widths[n].rbearing != 0)) {
+ 	    bitOffset = i & (FONTMAP_BITSPERPAGE - 1);
+ 	    subFontPtr->fontMap[row][bitOffset >> 3] |= 1 << (bitOffset & 7);
+@@ -2624,6 +2631,16 @@
+ 	nameList[nameIdx] = NULL;
+     }
+ 
++    if ((bestIdx[0] >= 0) || (bestIdx[1] >= 0)) {
++	/*
++	 * From here on it is about the font we picked, not the last one we
++	 * looked at.
++	 */
++
++	TkFontParseXLFD(nameList[bestIdx[bestScore[1] < bestScore[0]]],
++		&got.fa, &got.xa);
++	charset = GetEncodingAlias(got.xa.charset);
++    }
+     fontStructPtr = GetScreenFont(display, &want, nameList, bestIdx,
+ 	    bestScore);
+ 
+@@ -2643,6 +2660,24 @@
+     }
+ 
+     InitSubFont(display, fontStructPtr, 0, &subFont);
++    if (strcmp(Tcl_GetEncodingName(subFont.familyPtr->encoding), charset)) {
++	/*
++	 * X lists sizes of a font that it can't load, and we got the system
++	 * font instead. Cross out just these names, others may work.
++	 */
++
++	if (nameList == nameListOrig) {
++	    nameList = (char **)ckalloc(numNames * sizeof(char *));
++	    memcpy(nameList, nameListOrig, numNames * sizeof(char *));
++	}
++	for (i = 0; i < 2; i++) {
++	    if (bestIdx[i] >= 0) {
++		nameList[bestIdx[i]] = NULL;
++	    }
++	}
++	ReleaseSubFont(display, &subFont);
++	goto retry;
++    }
+     if (FontMapLookup(&subFont, ch) == 0) {
+ 	/*
+ 	 * E. If the font we picked cannot actually display the character,

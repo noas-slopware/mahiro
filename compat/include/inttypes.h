@@ -3,9 +3,14 @@
 #include <stdint.h>
 #include <stdlib.h>
 typedef struct { intmax_t quot, rem; } imaxdiv_t;
-#define strtoimax strtoll
-#define strtoumax strtoull
-#define imaxabs llabs
+/* functions, no macros: a program that brings its own strtoimax would make a strtoll that calls itself */
+#ifdef __cplusplus
+extern "C" {
+#endif
+intmax_t strtoimax(const char *, char **, int); uintmax_t strtoumax(const char *, char **, int); intmax_t imaxabs(intmax_t);
+#ifdef __cplusplus
+}
+#endif
 #define PRId8 "d"
 #define PRId16 "d"
 #define PRId32 "d"
