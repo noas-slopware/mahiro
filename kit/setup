@@ -46,7 +46,7 @@ home() {
 netback() {
 	[ -f "$B/OTSocketLib" ] || return 1
 	cp "$B/OTSocketLib" "$LIB" && cmp "$B/OTSocketLib" "$LIB" || die "COULD NOT PUT OTSocketLib BACK. Copy it from $B/OTSocketLib before you restart MachTen"
-	rm "$B/OTSocketLib"; echo "Tenon's OTSocketLib is back. It counts from the next start of MachTen."
+	rm "$B/OTSocketLib"; sync; echo "Tenon's OTSocketLib is back. It counts from the next start of MachTen."
 }
 
 case $1 in
@@ -67,8 +67,8 @@ undo)
 		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; netback
 	else rm -f "$H/.saner-seed"; fi
 	for f in $FILES; do back $f "$H/.$f"; done
-	rm -r "$B"; [ $U = root ] || { echo done; exit 0; }
-	echo "done. The old /usr/local is back at the next start of MachTen."
+	rm -r "$B"; [ $U = root ] || { sync; echo done; exit 0; }
+	sync; echo "done. The old /usr/local is back at the next start of MachTen."
 	echo "To get rid of the new programs: after that, put LOCAL_FFS in the Trash in the Finder."
 	exit 0 ;;
 user)
@@ -77,7 +77,7 @@ user)
 	[ -x "$O/sbin/newseed" ] || die "run plain setup first"
 	"$O/sbin/newseed" "$2" || exit 1
 	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
-	echo "done, $2 has the new settings at the next login"; exit 0 ;;
+	sync; echo "done, $2 has the new settings at the next login"; exit 0 ;;
 '') ;;
 *) die "setup, setup undo, setup user NAME, setup undo NAME, setup net or setup net undo" ;;
 esac
