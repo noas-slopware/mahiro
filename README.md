@@ -130,6 +130,7 @@ There is no memory protection between MachTen and Mac OS.
 - Setting SO_KEEPALIVE before `connect`, or an address longer than 16 bytes, breaks `connect`. `compat/` handles both.
 - A program with more than about 5 MB of variables doesn't start ("I/O error"). Mac OS puts them into MachTen's own application heap, and everything that runs shares it. Programs made with this GCC don't have that limit: `mtpef` packs big data behind the code, and the program moves it into ordinary memory when it starts.
 - Tenon's `scanf` writes 4 bytes for `%llu` and `%zu` and doesn't know `%hhd`, its `strtod` doesn't know `inf`, `nan` or `0x1p4`, and its `printf` is just as old. `compat/` has new ones, so programs made with this GCC have them.
+- Named pipes can hang. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works. Ordinary pipes are fine.
 - `rlim_t` is a 32-bit long. There is no `/dev/zero`.
 - "I/O error" when starting a program is the loader: `dmesg` says why.
 
