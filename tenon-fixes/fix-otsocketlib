@@ -1,4 +1,4 @@
-#!/opt/saner/bin/perl
+#!/usr/bin/perl
 # Fix lost bytes in Tenon's OTSocketLib (Power MachTen 4.1.4). Works on your own copy.
 #   fix-otsocketlib OLD NEW       (OLD as MachTen shows it, resource fork included)
 #

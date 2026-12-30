@@ -13,7 +13,7 @@ def r(p, *pairs):
 r('distros/distro_detector.py', ("    if name.startswith('minix'):", "    if name.startswith('power machten') or name.startswith('machten'):\n        from .machten import machten\n        return machten\n\n    if name.startswith('minix'):"))
 art = open(R + '/distros/machten.py').read().split('ascii=r"""\n')[1].split('"""')[0].replace('\\', '\\\\')
 r('scripts/neowofetch',
-  ('#!/usr/bin/env bash\n', '#!/opt/saner/bin/bash\n[[ ":$PATH:" == *:/opt/saner/bin:* ]] || PATH=/opt/saner/bin:$PATH\n'),
+  ('#!/usr/bin/env bash\n', '#!/usr/local/bin/bash\n[[ ":$PATH:" == *:/usr/local/bin:* ]] || PATH=/usr/local/bin:$PATH\n'),
   ('        *BSD|DragonFly|Bitrig)\n            os=BSD\n', '        machten|*BSD|DragonFly|Bitrig)\n            os=BSD\n'),
   ('            if [[ -f /bedrock/etc/bedrock-release', '            if [[ $kernel_name = machten ]]; then\n                distro="Power MachTen 4.1.4"\n\n            elif [[ -f /bedrock/etc/bedrock-release'),
   ('                model=$(kenv smbios.system.version)\n', '                model=$(kenv smbios.system.version)\n            elif [[ $kernel_name = machten ]]; then\n                model="$(macinfo model), $(macinfo macos)"\n'),
@@ -29,10 +29,10 @@ r('scripts/neowofetch',
 P
 bash -n $S/hyfetch/scripts/neowofetch || exit 1
 cat > $DEP/bin/hyfetch <<'P'
-#!/opt/saner/bin/python3.15
+#!/usr/local/bin/python3.15
 import os, sys
-if '/opt/saner/bin' not in os.environ.get('PATH', '').split(':'): os.environ['PATH'] = '/opt/saner/bin:' + os.environ.get('PATH', '/bin:/usr/bin')
-sys.path.insert(0, '/opt/saner/share/hyfetch')
+if '/usr/local/bin' not in os.environ.get('PATH', '').split(':'): os.environ['PATH'] = '/usr/local/bin:' + os.environ.get('PATH', '/bin:/usr/bin')
+sys.path.insert(0, '/usr/local/share/hyfetch')
 from hyfetch.main import run
 run()
 P

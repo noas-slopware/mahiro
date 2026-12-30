@@ -3,12 +3,12 @@
 # about Mac resource forks (tar), so tar is gtar here.
 . "$(dirname "$0")/../common.sh"
 one() {
-	src $1; shift
+	src $1; shift; q=$PREFIX; case $PWD in *make-*) q=/usr ;; esac
 	find . -name getlocalename_l-unsafe.c -exec sed -i 's/^#if LC_MESSAGES == 1729/#if 0/' {} +
 	# without pselect make wants to sleep in read, but its fifo was opened O_NONBLOCK, so it would spin
 	case $PWD in *make-*) sed -i 's/^          js_type = js_fifo;/          fcntl (job_fds[0], F_SETFL, 0);\n&/' src/posixos.c; grep -q F_SETFL,\ 0 src/posixos.c || return 1 ;; esac
 	case $PWD in *tar-*) sed -i 's/sigwait (&sigs, &n)/FATAL_ERROR ((0, 0, "no sigwait on MachTen"))/' src/checkpoint.c ;; esac
-	gl_cv_func_strcasecmp_works=yes gl_cv_func_fnmatch_posix=no gl_cv_func_fnmatch_gnu=no gl_cv_func_malloc_0_nonnull=1 gl_cv_func_realloc_0_nonnull=1 fu_cv_sys_mounted_getmntinfo=yes FORCE_UNSAFE_CONFIGURE=1 ./configure $HOST --prefix=$PREFIX --mandir=$PREFIX/man --disable-nls --disable-threads --disable-year2038 --without-selinux --disable-dependency-tracking "$@" > conf.log 2>&1 || { echo "== $PWD"; tail -n 8 conf.log; return 1; }
+	gl_cv_func_strcasecmp_works=yes gl_cv_func_fnmatch_posix=no gl_cv_func_fnmatch_gnu=no gl_cv_func_malloc_0_nonnull=1 gl_cv_func_realloc_0_nonnull=1 fu_cv_sys_mounted_getmntinfo=yes FORCE_UNSAFE_CONFIGURE=1 ./configure $HOST --prefix=$q --mandir=$q/man --infodir=$q/info --disable-nls --disable-threads --disable-year2038 --without-selinux --disable-dependency-tracking "$@" > conf.log 2>&1 || { echo "== $PWD"; tail -n 8 conf.log; return 1; }
 	sed -i 's/^\(SUBDIRS = .*\) gnulib-tests/\1/' Makefile
 	make $J MAKEINFO=true > make.log 2>&1 && make install MAKEINFO=true DESTDIR=$STAGE > inst.log 2>&1 || { echo "== $PWD"; grep -E 'rror:|undefined|\*\*\*|mtcc:' make.log inst.log | head -12; return 1; }
 	echo "$PWD ok"

@@ -13,3 +13,5 @@ git xterm mosaic lynx tcltk
 gnu coreutils
 python httpi hyfetch
 L
+# GCC and binutils for the Mac itself
+L="$W/build/native.log"; sh toolchain/gcc/native.sh math binutils compiler libs > "$L" 2>&1 && echo "gcc ok" || { tail -n 12 "$L" | cut -c1-300; echo "FAILED: gcc"; exit 1; }

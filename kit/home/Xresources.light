@@ -1,5 +1,5 @@
 !
-! light colours for the classic programs (xterm has its own in /opt/saner/share/app-defaults)
+! light colours for the classic programs (xterm has its own in /usr/local/share/app-defaults)
 XConsole*background:	#ffffff
 XConsole*foreground:	#1f2328
 XClock*background:	#ffffff

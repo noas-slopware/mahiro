@@ -1,5 +1,5 @@
 1a\
-if [ -r /opt/saner/etc/env.sh ]; then . /opt/saner/etc/env.sh; fi\
-[ -f /opt/saner/share/fonts/fonts.dir ] && xset +fp /opt/saner/share/fonts/\
-[ -r /opt/saner/etc/Xmodmap ] && xmodmap /opt/saner/etc/Xmodmap
+if [ -r /usr/local/etc/saner.sh ]; then . /usr/local/etc/saner.sh; fi\
+[ -f /usr/local/share/fonts/fonts.dir ] && xset +fp /usr/local/share/fonts/\
+[ -r /usr/local/etc/Xmodmap ] && xmodmap /usr/local/etc/Xmodmap
 s/^xsetroot -grey/xsetroot -solid "#dbe4ee"/

@@ -3,7 +3,7 @@
 # steps, in this order: math binutils compiler libs
 W=${MT_WORK:-$HOME/.cache/g4-machten}; HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd)
 SRC=$W/gccwork/src; X=$W/xc; T=powerpc-apple-machten4; B=$W/build/native; M=$B/math; mkdir -p "$B" "$M"
-P=/opt/saner; O=$W/stage; H="--build=x86_64-pc-linux-gnu --host=$T"; J=${J:--j16}
+P=/usr/local; O=$W/stage; H="--build=x86_64-pc-linux-gnu --host=$T"; J=${J:--j16}
 PATH=$X/bin:$PATH; export PATH CONFIG_SITE="$REPO/pkgs/config.site"
 # cc1 has far more than the 16384 pointers one TOC can hold, so every file gets a single entry of its own
 F="-O2 -mminimal-toc -fno-strict-aliasing"
@@ -17,13 +17,13 @@ math() {
 	done; }
 binutils() {
 	mkdir -p $B/binutils; cd $B/binutils || exit 1
-	[ -f Makefile ] || CFLAGS="$F -std=gnu17" CXXFLAGS="$F" LDFLAGS=-Xlstack=2097152 $SRC/binutils/configure $H --target=$T --prefix=$P --mandir=$P/man --disable-nls --disable-werror --disable-gdb --disable-gdbserver --disable-sim --disable-readline --disable-libdecnumber --disable-gprofng --disable-gprof --disable-plugins --disable-shared --without-zstd --without-debuginfod MAKEINFO=true > conf.log 2>&1 || fail binutils conf.log
+	[ -f Makefile ] || CFLAGS="$F -std=gnu17" CXXFLAGS="$F" LDFLAGS=-Xlstack=2097152 $SRC/binutils/configure $H --target=$T --prefix=$P --mandir=$P/man --infodir=$P/info --disable-nls --disable-werror --disable-gdb --disable-gdbserver --disable-sim --disable-readline --disable-libdecnumber --disable-gprofng --disable-gprof --disable-plugins --disable-shared --without-zstd --without-debuginfod MAKEINFO=true > conf.log 2>&1 || fail binutils conf.log
 	make $J MAKEINFO=true > make.log 2>&1 && make install MAKEINFO=true DESTDIR=$O > inst.log 2>&1 || fail binutils make.log
 	mkdir -p $O$P/$T/bin; $X/bin/$T-g++ $F -fno-exceptions -Xlstack=1048576 -o $O$P/$T/bin/mtpef $HERE/mtpef.cc; }
 compiler() {
 	Z="-Os -mminimal-toc -fno-strict-aliasing"  # -O2 makes more code than the 32 MB a branch can cross
 	mkdir -p $B/cc; cd $B/cc || exit 1
-	[ -f Makefile ] || CFLAGS="$Z -std=gnu17" CXXFLAGS="$Z" CFLAGS_FOR_BUILD=-O2 CXXFLAGS_FOR_BUILD=-O2 LDFLAGS_FOR_BUILD= LDFLAGS=-Xlstack=8388608 $SRC/gcc/configure $H --target=$T --prefix=$P --mandir=$P/man --with-gmp=$M --with-mpfr=$M --with-mpc=$M --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld --with-gxx-include-dir=$P/$T/include/c++/16.1.0 --enable-checking=release \
+	[ -f Makefile ] || CFLAGS="$Z -std=gnu17" CXXFLAGS="$Z" CFLAGS_FOR_BUILD=-O2 CXXFLAGS_FOR_BUILD=-O2 LDFLAGS_FOR_BUILD= LDFLAGS=-Xlstack=8388608 $SRC/gcc/configure $H --target=$T --prefix=$P --mandir=$P/man --infodir=$P/info --with-gmp=$M --with-mpfr=$M --with-mpc=$M --with-cpu=750 --enable-languages=c,c++ --with-gnu-as --with-gnu-ld --with-gxx-include-dir=$P/$T/include/c++/16.1.0 --enable-checking=release \
 		--disable-nls --disable-werror --disable-threads --disable-shared --disable-lto --disable-plugin --disable-multilib --disable-bootstrap --disable-__cxa_atexit --without-isl --without-zstd --disable-fixincludes --disable-gcov --disable-libcc1 --disable-host-pie --disable-host-shared --disable-gcc-changelog > conf.log 2>&1 || fail gcc conf.log
 	make $J all-gcc MAKEINFO=true NOEXCEPTION_FLAGS='-fno-exceptions -fno-rtti' EXTRA_BUILD_FLAGS='CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS=' > make.log 2>&1 && make install-gcc MAKEINFO=true DESTDIR=$O > inst.log 2>&1 || fail gcc make.log; }
 libs() {  # the target libraries are the ones the cross compiler made

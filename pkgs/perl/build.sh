@@ -19,8 +19,8 @@ ls -la perl; tail -2 make.log
 # install into the stage, then make Config.pm talk about MachTen's own tools instead of ours
 mkdir -p inst; sed -E "s#^(install[a-z0-9]*=')/#\1$STAGE/#" lib/Config.pm > inst/Config.pm; cp lib/Config.pm inst/orig.pm
 make x2p/s2p > /dev/null 2>&1; sed -i "s/@INC = 'lib'/@INC = ('inst','lib')/; s/@INC = qw(lib)/@INC = ('inst','lib')/" installperl; ./miniperl installperl -o -S > inst.log 2>&1 < /dev/null || { tail inst.log; exit 1; }
-L=$DEP/lib/perl5/5.6.2; C=$L/powerpc-machten/Config.pm; chmod u+w $C
-sed -E -e "s#^cc='.*#cc='gcc'#; s#^(ld|ar|nm|ranlib)='.*#\1='\1'#; s#^full_ar='.*#full_ar='/opt/saner/bin/ar'#; s#^(cppstdin|cpprun)='.*#\1='gcc -E'#; s#^(libpth|glibpth|libsdirs)='.*#\1='/usr/local/lib /usr/lib'#; s#^usrinc='.*#usrinc='/usr/include'#; s#-Wl,--stack,#-Xlstack=#g; s#^(libpth|glibpth)='.*#\1='/opt/saner/lib /usr/lib'#" -i $C
-sed -E -i "s#$W/cross/sysroot##g; s#$W/lib#/usr/lib#g; s#$CC#gcc#g; s#${XT}-#/opt/saner/bin/#g" $C $L/powerpc-machten/CORE/config.h
-find $DEP/lib/perl5 -name '.packlist' -exec sed -i "s#$STAGE##g" {} +
-grep -rlE "$W|$REPO" $DEP/lib/perl5 $DEP/bin/perl* 2>/dev/null; du -sh $L; ls $DEP/bin
+L=$UDEP/lib/perl5/5.6.2; C=$L/powerpc-machten/Config.pm; chmod u+w $C
+sed -E -e "s#^cc='.*#cc='gcc'#; s#^(ld|ar|nm|ranlib)='.*#\1='\1'#; s#^full_ar='.*#full_ar='/usr/local/bin/ar'#; s#^(cppstdin|cpprun)='.*#\1='gcc -E'#; s#^(libpth|glibpth|libsdirs)='.*#\1='/usr/local/lib /usr/lib'#; s#^usrinc='.*#usrinc='/usr/include'#; s#-Wl,--stack,#-Xlstack=#g; s#^(libpth|glibpth)='.*#\1='/usr/local/lib /usr/lib'#" -i $C
+sed -E -i "s#$W/cross/sysroot##g; s#$W/lib#/usr/lib#g; s#$CC#gcc#g; s#${XT}-#/usr/local/bin/#g" $C $L/powerpc-machten/CORE/config.h
+find $UDEP/lib/perl5 -name '.packlist' -exec sed -i "s#$STAGE##g" {} +
+grep -rlE "$W|$REPO" $UDEP/lib/perl5 $UDEP/bin/perl* 2>/dev/null; du -sh $L; ls $UDEP/bin

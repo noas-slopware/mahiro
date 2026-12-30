@@ -1,16 +1,15 @@
 #!/bin/sh
-# New programs for Power MachTen 4.1.4, in /opt/saner. Run as root in MachTen, from the folder this file is in:
+# New programs for Power MachTen 4.1.4. Run as root in MachTen, from the folder this file is in:
 #	sh setup			install or update
-#	sh setup undo [NAME]		put the changed files back (the programs stay in /opt, unused)
-#	sh setup user NAME		let another user have them too (again after an update)
+#	sh setup undo [NAME]		put everything back that was changed
+#	sh setup user NAME		let another user have the settings too (again after an update)
 #	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop, lost logins
 #	sh setup net undo		put Tenon's own OTSocketLib back
-# MachTen's own programs are not touched; only "net" changes one of Tenon's files (the original is kept). /opt is a file on the Mac disk: "MachTen 4.1.4:OPT_FFS".
-# ROOT= is only for tests.
+# The programs go to /usr/local, which gets a disk of its own: the file "MachTen 4.1.4:LOCAL_FFS". What was in /usr/local before is
+# copied there, and the old folder stays as it was underneath. perl, make, openssl and zlib go to /usr, the originals are kept.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
-R=${ROOT:-}; SZ=${SIZE:-2048000}
-O=$R/opt/saner; F=/MachTen_Folder/OPT_FFS
-LIB="$R/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries/OTSocketLib"
+SZ=${SIZE:-2048000}; O=/usr/local; F=/MachTen_Folder/LOCAL_FFS; M="$O/bin/python3.15 $O/bin/mihari"
+LIB="/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries/OTSocketLib"
 die() { echo "setup: $*"; exit 1; }
 [ "`whoami`" = root ] || die "only root can do this"
 
@@ -31,10 +30,10 @@ home() {
 	H=$1; B=$H/before-saner2
 	for f in $FILES; do keep $f "$H/.$f"; done
 	for f in cshrc login; do
-		[ -f "$H/.$f" ] && fgrep saner/etc/env "$H/.$f" >/dev/null || echo 'if (-r /opt/saner/etc/env.csh) source /opt/saner/etc/env.csh' >> "$H/.$f"
+		[ -f "$H/.$f" ] && fgrep local/etc/saner. "$H/.$f" >/dev/null || echo 'if (-r /usr/local/etc/saner.csh) source /usr/local/etc/saner.csh' >> "$H/.$f"
 	done
-	fgrep saner/etc/env "$H/.profile" >/dev/null 2>&1 || echo 'if [ -r /opt/saner/etc/env.sh ]; then . /opt/saner/etc/env.sh; fi' >> "$H/.profile"
-	if [ -f "$H/.bashrc" ]; then fgrep saner/etc/env "$H/.bashrc" >/dev/null || echo 'if [ -r /opt/saner/etc/env.sh ]; then . /opt/saner/etc/env.sh; fi' >> "$H/.bashrc"; fi
+	fgrep local/etc/saner. "$H/.profile" >/dev/null 2>&1 || echo 'if [ -r /usr/local/etc/saner.sh ]; then . /usr/local/etc/saner.sh; fi' >> "$H/.profile"
+	if [ -f "$H/.bashrc" ]; then fgrep local/etc/saner. "$H/.bashrc" >/dev/null || echo 'if [ -r /usr/local/etc/saner.sh ]; then . /usr/local/etc/saner.sh; fi' >> "$H/.bashrc"; fi
 	for f in xinitrc xsession; do
 		if [ -f "$B/$f" ]; then sed -f "$O/etc/xinitrc.sed" "$B/$f" > "$H/.$f.new" && cat "$H/.$f.new" > "$H/.$f"; rm -f "$H/.$f.new"; fi
 	done
@@ -52,7 +51,7 @@ netback() {
 
 case $1 in
 net)
-	B=$R/home/root/before-saner2
+	B=/home/root/before-saner2
 	if [ "$2" = undo ]; then netback || die "it is not changed"; exit 0; fi
 	[ -x "$O/sbin/fix-otsocketlib" ] || die "run plain setup first"
 	[ -d "$B" ] || mkdir "$B" || exit 1
@@ -61,12 +60,16 @@ net)
 	cp "$B/fixed" "$LIB" && cmp "$B/fixed" "$LIB" || { echo "copying went wrong"; netback; exit 1; }
 	rm "$B/fixed"; sync; echo "done. It counts from the next start of MachTen. To go back: sh setup net undo"; exit 0 ;;
 undo)
-	U=${2:-root}; H=$R/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
+	U=${2:-root}; H=/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
 	[ -d "$B" ] || die "nothing to undo in $H"
+	if [ $U = root ]; then
+		if [ -f "$O/bin/mihari" ]; then $M -y --anyway remove `cd $O/var/pkg && for i in perl make openssl zlib; do [ -f $i.json ] && echo $i; done` || die "could not put Tenon's perl, make and zlib back"; fi
+		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; netback
+	else rm -f "$H/.saner-seed"; fi
 	for f in $FILES; do back $f "$H/.$f"; done
-	if [ $U = root ]; then back fstab "$R/etc/fstab"; back sshd-start "$R/usr/local/bin/sshd-start"; netback; else rm -f "$H/.saner-seed"; fi
-	rm -r "$B" && echo "done. The programs are still in /opt/saner."
-	echo "To get rid of them: restart MachTen, then put OPT_FFS in the Trash in the Finder."
+	rm -r "$B"; [ $U = root ] || { echo done; exit 0; }
+	echo "done. The old /usr/local is back at the next start of MachTen."
+	echo "To get rid of the new programs: after that, put LOCAL_FFS in the Trash in the Finder."
 	exit 0 ;;
 user)
 	[ "$2" ] || die "whose?"; [ "$2" = root ] && die "root already has it"
@@ -74,58 +77,68 @@ user)
 	[ -x "$O/sbin/newseed" ] || die "run plain setup first"
 	"$O/sbin/newseed" "$2" || exit 1
 	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
-	echo "done, $2 has the new programs at the next login"; exit 0 ;;
+	echo "done, $2 has the new settings at the next login"; exit 0 ;;
 '') ;;
 *) die "setup, setup undo, setup user NAME, setup undo NAME, setup net or setup net undo" ;;
 esac
 
-[ -f "$K/saner.tgz" -a -f "$K/saner.sum" -a -f "$K/files.sum" ] || die "saner.tgz, saner.sum or files.sum is missing next to setup"
-echo "checking the package"
-[ "`sum < "$K/saner.tgz" | awk '{print $1+0, $2+0}'`" = "`cat "$K/saner.sum"`" ] || die "saner.tgz arrived damaged, copy it again"
-[ -f "$R/etc/dropbear/seed" ] || die "no /etc/dropbear/seed: run the older kit's setup first (it brings the random seed)"
+for f in start.tgz start.sum packages.sum list; do [ -f "$K/$f" ] || die "$f is missing next to setup"; done
+sum2() { sum < "$1" | awk '{print $1+0, $2+0}'; }
+echo "checking the packages"
+[ "`sum2 "$K/start.tgz"`" = "`sed -n 1p "$K/start.sum"`" ] || die "start.tgz arrived damaged, copy it again"
+while read a b f; do [ -f "$K/packages/$f" ] || { echo "missing: $f"; continue; }; [ "`sum2 "$K/packages/$f"`" = "$a $b" ] || echo "damaged: $f"; done < "$K/packages.sum" > /tmp/saner.bad
+[ -s /tmp/saner.bad ] && { cat /tmp/saner.bad; die "copy these again. Nothing is changed"; }; rm -f /tmp/saner.bad
 
-if [ ! "$R" ]; then
-	if mount | grep ' on /opt ' >/dev/null; then echo "/opt is already there"
-	else
-		if [ -d /opt ]; then [ "`ls /opt`" ] && die "/opt exists and has something in it, have a look first"; else mkdir /opt || exit 1; fi
-		if [ ! -f "$F" ]; then
-			echo "making the /opt disk file (1 GB)"
-			[ `df // | awk 'NR==2 {print $(NF-2)+0}'` -gt `expr $SZ + 100000` ] || die "not enough room on the Mac disk"
-			newfsf -s $SZ "//MachTen 4.1.4/OPT_FFS" >/dev/null || die "could not make it"
-		fi
-		mount -t ffs $F /opt || die "could not mount it"
+# MachTen has nothing random to begin with, so the first secret comes from another machine
+S=/etc/dropbear/seed
+if [ ! -f $S ]; then
+	[ -f "$K/seed" ] || die "no seed. On another machine: head -c 32 /dev/urandom > seed, and put that file next to setup"
+	[ `wc -c < "$K/seed"` -ge 32 ] || die "the seed file has to be 32 bytes"
+	[ -d /etc/dropbear ] || mkdir /etc/dropbear || exit 1
+	(umask 077; dd if="$K/seed" of=$S bs=32 count=1 2>/dev/null) && [ `wc -c < $S` = 32 ] || { rm -f $S; die "could not write $S"; }
+	rm -f "$K/seed" && echo "took the seed (and removed it here: it must not be used twice)"
+fi
+
+B=/home/root/before-saner2; keep fstab /etc/fstab
+if mount | grep ' on /usr/local ' >/dev/null; then echo "/usr/local has its disk already"
+else
+	if [ ! -f $F ]; then
+		echo "making the disk file for /usr/local (1 GB)"
+		[ `df // | awk 'NR==2 {print $(NF-2)+0}'` -gt `expr $SZ + 100000` ] || die "not enough room on the Mac disk"
+		newfsf -s $SZ "`ls -ld /MachTen_Folder | sed 's/.* -> //'`/LOCAL_FFS" >/dev/null || die "could not make it"
 	fi
-	B=/home/root/before-saner2; keep fstab /etc/fstab
-	fgrep $F /etc/fstab >/dev/null || echo "$F	/opt 			ffs	rw	0 1" >> /etc/fstab
+	[ -d /usr/local.new ] || mkdir /usr/local.new || exit 1
+	mount -t ffs $F /usr/local.new || die "could not mount it"
+	if [ ! -d /usr/local.new/var/pkg ]; then  # else it is from before an undo
+		echo "copying what is in /usr/local now"
+		(cd /usr/local; tar cf - .) | (cd /usr/local.new; tar xpf -)
+		diff -r /usr/local /usr/local.new | grep -v 'lost+found' && { umount /usr/local.new; die "the copy is not the same, nothing changed"; }
+	fi
+	umount /usr/local.new && rmdir /usr/local.new && mount -t ffs $F /usr/local || die "could not mount it on /usr/local"
 fi
+fgrep $F /etc/fstab >/dev/null || echo "$F	/usr/local 		ffs	rw	0 1" >> /etc/fstab
 
-echo "unpacking (a few minutes on a slow disk)"
-[ -d "$O.new" ] && rm -r "$O.new"
-mkdir -p "$O.new" || exit 1
-gzip -dc < "$K/saner.tgz" | (cd "$O.new" && tar xpf -) || die "unpacking failed"
-# half a program freezes the whole Mac, so look at every one before anything can start it
-echo "checking every program"
-(cd "$O.new/saner" && while read a b f; do echo "$a $b `sum < "$f" | awk '{print $1+0, $2+0}'` $f"; done < "$K/files.sum") | awk '$1 != $3 || $2 != $4 {print "damaged:", $5; e=1} END {exit e}' || die "stopping, nothing changed"
+# a Python to start with, then mihari puts everything in its place, that Python too. Half a program freezes the whole
+# Mac, so both look at every file before anything can start it
+if [ ! -f $O/var/pkg/python.json ]; then
+	echo "unpacking Python"
+	gzip -dc < "$K/start.tgz" | (cd /usr; tar xpf -) || die "unpacking failed"
+	[ "`sum2 $O/bin/python3.15`" = "`sed -n 2p "$K/start.sum"`" ] || { rm -f $O/bin/python3.15; die "Python arrived damaged on the disk"; }
+fi
+(cd "$K/packages"; $M -y install `cat ../list`) || die "stopped there. Run setup again to go on"
+
 # X's own locale files, plus the names the new UTF-8 locales have. X has the tables for it, but calls it en_US.utf
-XL=$R/usr/X11R6/lib/X11/locale
-if [ -d "$XL" ]; then
-	mkdir -p "$O.new/saner/share/X11" && cp -r "$XL" "$O.new/saner/share/X11/locale" || die "copying X's locale files failed"
-	for l in en_US ko_KR ja_JP; do echo "en_US.utf/XLC_LOCALE	$l.UTF-8" >> "$O.new/saner/share/X11/locale/locale.dir"; done
+XL=/usr/X11R6/lib/X11/locale; T=$O/share/X11
+if [ -d $XL -a ! -d $T/locale ]; then
+	[ -d $T/new ] && rm -r $T/new; mkdir -p $T/new && (cd $XL; tar cf - .) | (cd $T/new; tar xpf -)
+	for l in en_US ko_KR ja_JP; do echo "en_US.utf/XLC_LOCALE	$l.UTF-8" >> $T/new/locale.dir; done
+	mv $T/new $T/locale
 fi
-if [ -d "$O" ]; then [ -d "$O.old" ] && rm -r "$O.old"; mv "$O" "$O.old" || exit 1; fi
-mv "$O.new/saner" "$O" && rmdir "$O.new" || exit 1
 
-[ "$R" ] || home /home/root
-B=$R/home/root/before-saner2
-if [ -f "$R/usr/local/bin/sshd-start" ]; then
-	keep sshd-start "$R/usr/local/bin/sshd-start"
-	sed 's,^/usr/local/bin/dropbear,/opt/saner/sbin/dropbear,' "$B/sshd-start" > "$R/usr/local/bin/sshd-start"
+home /home/root
+B=/home/root/before-saner2
+if [ -f $O/bin/sshd-start ]; then  # from the first kit
+	keep sshd-start $O/bin/sshd-start
+	sed "s,^/usr/local/bin/dropbear,$O/sbin/dropbear," $B/sshd-start > $O/bin/sshd-start
 fi
-# the compiler links against Tenon's own libraries, in a form the GNU linker reads
-T=$O/powerpc-apple-machten4
-if [ ! "$R" -a -x "$O/bin/gcc" ]; then
-	echo "preparing Tenon's libraries for gcc"
-	"$O/bin/python3" "$T/bin/mklibs" /usr "$T/lib" "$O/bin/ar" > "$T/lib/mklibs.log" 2>&1 || echo "THAT FAILED: gcc can compile but not link. See $T/lib/mklibs.log"
-fi
-[ -d "$O.old" ] && rm -r "$O.old"
 sync; echo "done. Log out and back in, or open a new window. To go back: sh setup undo"

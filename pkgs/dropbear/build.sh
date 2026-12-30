@@ -7,4 +7,4 @@ cat db.txt tom.txt | tr -s ' \n' '\n' | xargs -P 14 -I{} sh -c 'f={}; b=$(basena
 "$AR" crs libt.a o/t_*.o || exit 1
 # the object lists are the ones in link.sh
 grep '^gcc -o' link.sh | sed 's/2>&1.*//' | while read -r x x out rest; do eval "\$CC -Wl,--stack,262144 -o $out $rest" > link.log 2>&1 || { grep -E 'rror|undefined|mtcc' link.log | head; echo "FAILED $out"; exit 1; }; done || exit 1
-mkdir -p $DEP/sbin $DEP/bin; cp dropbear $DEP/sbin/; cp dbclient dropbearkey scp $DEP/bin/; ls -la dropbear dbclient dropbearkey scp
+mkdir -p $DEP/sbin $DEP/bin; cp dropbear $DEP/sbin/; cp dbclient dropbearkey scp $DEP/bin/; ln -sf dbclient $DEP/bin/ssh; ls -la dropbear dbclient dropbearkey scp

@@ -21,7 +21,7 @@ P
 export CPPFLAGS="$CPPFLAGS -DSIZEOF_PTHREAD_T=4"
 export MODULE_BUILDTYPE=static LDFLAGS="$LDFLAGS -Wl,--stack,2097152"
 py_cv_module__remote_debugging=n/a py_cv_module__dbm=n/a py_cv_module__gdbm=n/a py_cv_module_mmap=n/a py_cv_module__tkinter=n/a ac_cv_header_libintl_h=no ac_cv_header_ncurses_curses_h=no ac_cv_header_ncurses_ncurses_h=no ac_cv_header_ncurses_panel_h=no ac_cv_file__dev_ptmx=no ac_cv_file__dev_ptc=no ac_cv_sizeof_pthread_t=4 ac_cv_pthread=no ac_cv_kthread=no ./configure $HOST --build=x86_64-pc-linux-gnu --with-build-python=$HP/python --prefix=$PREFIX --mandir=$PREFIX/man \
-	--without-ensurepip --disable-test-modules --disable-ipv6 --without-mimalloc --without-static-libpython --with-pkg-config=no --without-readline --with-openssl=$DEP --with-openssl-rpath=no > conf.log 2>&1 || { tail -n 8 conf.log; exit 1; }
+	--without-ensurepip --disable-test-modules --disable-ipv6 --without-mimalloc --without-static-libpython --with-pkg-config=no --without-readline --with-openssl=$UDEP --with-openssl-rpath=no > conf.log 2>&1 || { tail -n 8 conf.log; exit 1; }
 [ "$1" = conf ] && exit
 make $J > make.log 2>&1 || { grep -E 'rror:|undefined|\*\*\*|mtcc:' make.log | head -40; exit 1; }
 make install DESTDIR=$B/python-inst ENSUREPIP=no COMPILEALL_OPTS=-q > inst.log 2>&1 || { tail inst.log; exit 1; }

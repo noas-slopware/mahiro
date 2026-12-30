@@ -24,7 +24,7 @@
 +#include <sys/types.h>
 +#include <sys/wait.h>
 +#ifndef CURL_PATH
-+#define CURL_PATH "/opt/saner/bin/curl"
++#define CURL_PATH "/usr/local/bin/curl"
 +#endif
 +
 +PRIVATE FILE *curl_open(WWW_CONST char *addr, pid_t *pid)
