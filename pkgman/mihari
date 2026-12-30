@@ -28,6 +28,7 @@ def sha(f):
         while b := i.read(65536): h.update(b)
     return h.hexdigest()
 def disk(m): return m.get('installed', 0) + m.get('system', 0)
+def state(f): return '>' + os.readlink(f) if os.path.islink(f) else sha(f)  # as in the lists of the packages
 def size(n): return f'{n / 1048576:.1f} MB' if n >= 1048576 else f'{(n + 1023) // 1024} KB'
 def path(f):  # nothing in a package may leave /usr
     if f.startswith('/') or '..' in f.split('/'): die(f'bad file name in the package: {f}')
@@ -90,12 +91,13 @@ def unpack(tgz, have):
         if old and old['version'] == m['version'] and not FORCE: print('  is already there'); return
         for o in have.values():
             if o['name'] != name and (both := set(o['files']) & set(m['files'])): die(f'{name} and {o["name"]} both have {sorted(both)[0]}')
-        todo = []; dirs = set(); made = list((old or {}).get('made', []))
+        todo = []; dirs = set()
         try:
             for e in t:
+                if e.offset == first.offset: continue
                 f = path(e.name); want = m['files'].get(e.name)
                 if want is None: die(f'{e.name} is not in the list of the package')
-                if (d := os.path.dirname(f)) not in dirs: made += folder(d); dirs.add(d)
+                if (d := os.path.dirname(f)) not in dirs: folder(d); dirs.add(d)
                 n = f + '.new~'
                 if os.path.lexists(n): os.unlink(n)
                 if e.issym():
@@ -118,13 +120,13 @@ def unpack(tgz, have):
     mine = {r for o in have.values() for r in o['files']}
     for n, f, r in todo:
         # a settings file somebody changed stays, the new one goes next to it
-        if r.startswith('local/etc/') and r in mine and os.path.isfile(f) and (h := sha(f)) != m['files'][r] and h != (old or {'files': {}})['files'].get(r):
+        if r.startswith('local/etc/') and r in mine and os.path.isfile(f) and (h := state(f)) != m['files'][r] and h != (old or {'files': {}})['files'].get(r):
             os.replace(n, f + '.new'); print(f'  {f} was changed by you, the new one is {f}.new'); continue
         if r not in mine and os.path.lexists(f):  # it was here before us
             if os.path.isdir(f) and not os.path.islink(f): die(f'{f} is a folder')
             if not os.path.lexists(k := f'{ORIG}/{r}'): os.makedirs(os.path.dirname(k), exist_ok=True); copy(f, k)
         os.replace(n, f)
-    m['made'] = made; os.makedirs(DB, exist_ok=True)
+    os.makedirs(DB, exist_ok=True)
     with open(f'{DB}/{name}.json~', 'w', encoding='utf-8') as o: json.dump(m, o, ensure_ascii=False)
     os.replace(f'{DB}/{name}.json~', f'{DB}/{name}.json')
     if old: drop(old, set(m['files']))
@@ -144,18 +146,19 @@ def copy(a, b):  # to another disk maybe; b is whole or not there
         if not os.geteuid(): os.chown(n, s.st_uid, s.st_gid)
         os.chmod(n, s.st_mode & 0o7777); os.utime(n, (s.st_mtime, s.st_mtime))
     os.replace(n, b)
-def folder(d):  # like makedirs, but says which ones are new
+def folder(d):  # like makedirs, but remembers the new ones, to clean up after the last package that used them
     n = []
     while not os.path.isdir(d): n.append(d); d = os.path.dirname(d)
-    for d in reversed(n): os.mkdir(d, 0o755)
-    return [os.path.relpath(d, P) for d in n]
+    if not n: return
+    os.makedirs(n[0]); os.makedirs(DB, exist_ok=True)
+    with open(DB + '/folders', 'a', encoding='utf-8') as o: o.writelines(os.path.relpath(d, P) + '\n' for d in n)
 def drop(m, keep=()):
     for r, h in m['files'].items():
         if r in keep: continue
         f = path(r)
         k = f'{ORIG}/{r}'
         if os.path.lexists(k): copy(k, f); os.unlink(k); continue
-        if r.startswith('local/etc/') and os.path.isfile(f) and sha(f) != h: print(f'  kept {f}, you changed it'); continue
+        if r.startswith('local/etc/') and os.path.isfile(f) and state(f) != h: print(f'  kept {f}, you changed it'); continue
         try: os.unlink(f)
         except FileNotFoundError: pass
     if not keep:
@@ -164,9 +167,14 @@ def drop(m, keep=()):
             f = path(r)
             if os.path.isdir(f): shutil.rmtree(f)
             elif os.path.lexists(f): os.unlink(f)
-    # folders that came with it, unless somebody else uses them now
-    for r in sorted(m.get('made', []), key=len, reverse=True):
-        if os.path.isdir(d := path(r)) and not os.listdir(d): os.rmdir(d)
+    try:
+        with open(DB + '/folders', encoding='utf-8') as i: l = set(i.read().split('\n')) - {''}
+    except FileNotFoundError: return
+    for r in sorted(l, key=len, reverse=True):
+        if not os.path.isdir(d := path(r)): l.discard(r)
+        elif not os.listdir(d): os.rmdir(d); l.discard(r)
+    with open(DB + '/folders~', 'w', encoding='utf-8') as o: o.writelines(r + '\n' for r in sorted(l))
+    os.replace(DB + '/folders~', DB + '/folders')
 
 def plan(names, idx, have):
     out = []; seen = set()
@@ -247,9 +255,9 @@ def main(a):
         for n in a or have:
             for r, h in (have.get(n) or die(f'{n} is not installed'))['files'].items():
                 f = path(r)
-                s = 'missing' if not os.path.lexists(f) else ('changed' if ('>' + os.readlink(f) if os.path.islink(f) else sha(f)) != h else '')
+                s = 'missing' if not os.path.lexists(f) else ('changed' if state(f) != h else '')
                 if s: print(f'{n}: {f} {s}'); bad += 1
-        print('everything is as it was' if not bad else f'{bad} files are not'); sys.exit(bool(bad))
+        print('everything is as it was' if not bad else f'{bad} changed or missing'); sys.exit(bool(bad))
     else: print(__doc__); sys.exit(c not in ('help', '-h', '--help'))
 
 YES = FORCE = False
