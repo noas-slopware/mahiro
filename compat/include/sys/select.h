@@ -4,4 +4,5 @@
 #include <sys/time.h>
 #include <string.h>
 #include <unistd.h>
+#include <signal.h>
 #endif

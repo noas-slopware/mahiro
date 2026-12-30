@@ -1,11 +1,12 @@
 /* arc4random for a system without a random device. The strength comes from the secret seed
  * file the SSH port already uses: first made on a machine with a real random source, read
- * and replaced by every run before any output. No seed means no random numbers: abort.
+ * and replaced by every run before any output. No seed means no random numbers: abort (getentropy: EIO).
  * root uses the SSH server's file, everybody else ~/.saner-seed (kit/newseed makes one). */
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/resource.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pwd.h>
 #include <stdint.h>
@@ -43,18 +44,19 @@ static void fin(S *s, unsigned char *o) {
 }
 void mt_sha256(const void *p, size_t n, unsigned char *o) { S s; init(&s); add(&s, p, n); fin(&s, o); }
 static unsigned char key[32]; static uint32_t ctr; static pid_t who;
-static void die(const char *m) { fprintf(stderr, "no random numbers: %s %s\n", m, SEED); abort(); }
-static void seed(void) {
+static const char *why;
+static int die(const char *m) { why = m; return -1; }
+static int seed(void) {
 	struct { unsigned char seed[32]; uint32_t tb[256]; struct rusage ru; struct timeval tv; pid_t pid; } m;
 	struct stat st; unsigned char pool[32], next[41]; char tmp[1120]; int fd, i;
 	if (geteuid()) {
 		struct passwd *pw = getpwuid(geteuid());
-		if (!pw) { strcpy(SEED, "(no such user)"); die("can't use"); }
+		if (!pw) { strcpy(SEED, "(no such user)"); return die("can't use"); }
 		snprintf(SEED, sizeof SEED, "%.1000s/.saner-seed", pw->pw_dir);
 	} else strcpy(SEED, "/etc/dropbear/seed");
 	memset(&m, 0, sizeof m);
 	fd = open(SEED, O_RDONLY);
-	if (fd < 0 || fstat(fd, &st) || st.st_mode & 077 || st.st_uid != geteuid() || read(fd, m.seed, 32) != 32) die("can't use");
+	if (fd < 0 || fstat(fd, &st) || st.st_mode & 077 || st.st_uid != geteuid() || read(fd, m.seed, 32) != 32) { if (fd >= 0) close(fd); return die("can't use"); }
 	close(fd);
 	for (i = 0; i < 256; i++) { struct timeval z = { 0, 0 }; select(0, 0, 0, 0, &z); __asm__ volatile ("mftb %0" : "=r" (m.tb[i])); }
 	getrusage(RUSAGE_SELF, &m.ru); gettimeofday(&m.tv, 0); m.pid = getpid();
@@ -63,14 +65,14 @@ static void seed(void) {
 	snprintf(tmp, sizeof tmp, "%s.%d", SEED, (int)m.pid);
 	unlink(tmp);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL, 0600);
-	if (fd < 0 || write(fd, m.seed, 32) != 32 || fsync(fd) || close(fd) || rename(tmp, SEED)) { unlink(tmp); die("can't replace"); }
+	if (fd < 0 || write(fd, m.seed, 32) != 32 || fsync(fd) || close(fd) || rename(tmp, SEED)) { unlink(tmp); return die("can't replace"); }
 	memcpy(next, pool, 32); memcpy(next + 32, "this run!", 9); mt_sha256(next, 41, key);
 	explicit_bzero(&m, sizeof m); explicit_bzero(pool, 32); explicit_bzero(next, 41);
-	ctr = 0; who = getpid();
+	ctr = 0; who = getpid(); return 0;
 }
 void arc4random_buf(void *p, size_t n) {
 	unsigned char in[37], o[32], *q = p;
-	if (who != getpid()) seed();
+	if (who != getpid() && seed()) { fprintf(stderr, "no random numbers: %s %s\n", why, SEED); abort(); }
 	while (n) {
 		size_t k = n < 32 ? n : 32;
 		memcpy(in, key, 32); memcpy(in + 32, &ctr, 4); in[36] = 1; ctr++; mt_sha256(in, 37, o);
@@ -81,4 +83,4 @@ void arc4random_buf(void *p, size_t n) {
 }
 unsigned arc4random(void) { unsigned r; arc4random_buf(&r, sizeof r); return r; }
 unsigned arc4random_uniform(unsigned n) { unsigned r, m = n < 2 ? 0 : -n % n; if (n < 2) return 0; do r = arc4random(); while (r < m); return r % n; }
-int getentropy(void *p, size_t n) { arc4random_buf(p, n); return 0; }
+int getentropy(void *p, size_t n) { if (who != getpid() && seed()) { errno = EIO; return -1; } arc4random_buf(p, n); return 0; }

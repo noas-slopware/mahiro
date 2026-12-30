@@ -5,6 +5,8 @@
 #include <sys/time.h>
 #ifndef CLOCK_REALTIME
 #define CLOCK_REALTIME 0
+#define CLOCK_MONOTONIC 1
+typedef int clockid_t;
 #endif
 #ifdef __cplusplus
 extern "C" {

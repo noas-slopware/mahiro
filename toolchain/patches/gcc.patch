@@ -1,0 +1,399 @@
+--- a/gcc/gcc/c/c-decl.cc
++++ b/gcc/gcc/c/c-decl.cc
+@@ -8527,6 +8527,12 @@
+       unsigned int parmno;
+ 
+       /* In C23, convert () to (void).  */
++#ifdef EMPTY_PARENS_IN_SYSTEM_HEADERS
++      /* ... but headers written for K&R C still mean "any arguments".  */
++      if (in_system_header_at (input_location))
++	;
++      else
++#endif
+       if (flag_isoc23
+ 	  && !arg_types
+ 	  && !arg_info->parms
+--- a/gcc/gcc/c-family/c-opts.cc
++++ b/gcc/gcc/c-family/c-opts.cc
+@@ -262,7 +262,11 @@
+   if (c_language == clk_c)
+     {
+       /* The default for C is gnu23.  */
++#ifdef C_DEFAULT_IS_C17
++      set_std_c17 (false /* ISO */);
++#else
+       set_std_c23 (false /* ISO */);
++#endif
+ 
+       /* If preprocessing assembly language, accept any of the C-family
+ 	 front end options since the driver may pass them through.  */
+--- a/gcc/gcc/collect2.cc
++++ b/gcc/gcc/collect2.cc
+@@ -58,7 +58,7 @@
+    the utilities are not correct for a cross-compiler; we have to hope that
+    cross-versions are in the proper directories.  */
+ 
+-#ifdef CROSS_DIRECTORY_STRUCTURE
++#if defined (CROSS_DIRECTORY_STRUCTURE) || defined (TARGET_MACHTEN)
+ #ifndef CROSS_AIX_SUPPORT
+ #undef OBJECT_FORMAT_COFF
+ #endif
+--- a/gcc/gcc/config/rs6000/machten.h
++++ b/gcc/gcc/config/rs6000/machten.h
+@@ -0,0 +1,115 @@
++/* Power MachTen 4.1.4: 4.4BSD in a Mac OS application. XCOFF objects, PEF programs.
++   Goes after xcoff.h and macos.h.  */
++
++/* The ABI of Tenon's gcc 2.8.1, which built every library there is.  */
++#define TARGET_MACHTEN 1
++
++#undef SIZE_TYPE
++#define SIZE_TYPE "unsigned int"
++#undef PTRDIFF_TYPE
++#define PTRDIFF_TYPE "int"
++#undef WCHAR_TYPE
++#define WCHAR_TYPE "int"
++#undef WCHAR_TYPE_SIZE
++#define WCHAR_TYPE_SIZE 32
++/* MachTen's int32_t is int, not long.  */
++#undef INT32_TYPE
++#define INT32_TYPE "int"
++#undef UINT32_TYPE
++#define UINT32_TYPE "unsigned int"
++#undef INT_LEAST32_TYPE
++#define INT_LEAST32_TYPE "int"
++#undef UINT_LEAST32_TYPE
++#define UINT_LEAST32_TYPE "unsigned int"
++#undef INT_FAST16_TYPE
++#define INT_FAST16_TYPE "int"
++#undef UINT_FAST16_TYPE
++#define UINT_FAST16_TYPE "unsigned int"
++#undef INT_FAST32_TYPE
++#define INT_FAST32_TYPE "int"
++#undef UINT_FAST32_TYPE
++#define UINT_FAST32_TYPE "unsigned int"
++#undef DEFAULT_SIGNED_CHAR
++#define DEFAULT_SIGNED_CHAR 1
++
++/* () has to keep meaning "any arguments": Tenon's headers and everything written for them say so.  */
++#define C_DEFAULT_IS_C17
++#define EMPTY_PARENS_IN_SYSTEM_HEADERS
++
++/* Tenon's ld restores r2 after a call into a shared library only if it finds this there.  GNU ld takes both.  */
++#define MT_CALL_SLOT "\n\tcror 31,31,31"
++
++/* Structs are packed to 2 bytes, as on the 68k.  Traceback tables, with every function's full name in them, have no reader.  */
++#undef CC1_SPEC
++#define CC1_SPEC "%(cc1_cpu) %{!fpack-struct*:-fpack-struct=2} %{!mtraceback*:-mtraceback=no} %{!fzero-init-padding-bits*:-fzero-init-padding-bits=unions}"
++
++#undef TARGET_OS_CPP_BUILTINS
++#define TARGET_OS_CPP_BUILTINS()		\
++  do						\
++    {						\
++      builtin_define ("__MACHTEN__");		\
++      builtin_define ("__MACHTEN_PPC__");	\
++      builtin_define_std ("unix");		\
++      builtin_define ("_ARCH_PPC");		\
++      builtin_define ("__ppc__");		\
++      builtin_define ("__PPC__");		\
++      builtin_define ("__POWERPC__");		\
++      builtin_define ("PRAGMA_ALIGN_SUPPORTED");	\
++      builtin_assert ("system=unix");		\
++      builtin_assert ("system=bsd");		\
++      builtin_assert ("cpu=powerpc");		\
++      builtin_assert ("machine=powerpc");	\
++    }						\
++  while (0)
++
++/* What MachTen's headers lack is in the tool directory's include, and sits on top of them.  */
++#undef INCLUDE_DEFAULTS
++#define INCLUDE_DEFAULTS						\
++  {									\
++    { GPLUSPLUS_INCLUDE_DIR, "G++", 1, 1, GPLUSPLUS_INCLUDE_DIR_ADD_SYSROOT, 0 },	\
++    { GPLUSPLUS_TOOL_INCLUDE_DIR, "G++", 1, 1, GPLUSPLUS_INCLUDE_DIR_ADD_SYSROOT, 1 },	\
++    { GPLUSPLUS_BACKWARD_INCLUDE_DIR, "G++", 1, 1, GPLUSPLUS_INCLUDE_DIR_ADD_SYSROOT, 0 }, \
++    { TOOL_INCLUDE_DIR, "BINUTILS", 0, 1, 0, 0 },			\
++    { GCC_INCLUDE_DIR, "GCC", 0, 0, 0, 0 },				\
++    { "/usr/macppc/include", 0, 0, 1, 1, 0 },				\
++    { "/usr/include", 0, 0, 1, 1, 0 },					\
++    { "/usr/X11R6/include", 0, 0, 1, 1, 0 },				\
++    { 0, 0, 0, 0, 0, 0 }						\
++  }
++
++#undef STARTFILE_SPEC
++#define STARTFILE_SPEC "crt0.o%s"
++#undef ENDFILE_SPEC
++#define ENDFILE_SPEC ""
++#undef LIB_SPEC
++#define LIB_SPEC "-lmtcompat -lm -lc"
++#undef LIBGCC_SPEC
++#define LIBGCC_SPEC "-lgcc"
++#undef LINK_GCC_C_SEQUENCE_SPEC
++#define LINK_GCC_C_SEQUENCE_SPEC "-lmtcompat -lm -lc -lgcc -lmtcompat -lc -l:InterfaceLib.a"
++
++/* Tenon's own option for the stack.  A program that needs more than it asked for takes the Mac down, and Tenon's
++   36 KB is far too little for anything written since, so the default is 256 KB.  */
++#undef LINK_SPEC
++#define LINK_SPEC "%{r:-r} %{!r:-e __start -btextro} -bnodelcsect --no-check-sections %{Xlstack=*:-bmaxstack:%*}%{!Xlstack=*:-bmaxstack:262144}"
++
++/* ld writes XCOFF, the Mac runs PEF.  */
++#undef POST_LINK_SPEC
++#define POST_LINK_SPEC "%{!r:mtpef %{o*:%*} %{!o*:a.out}}"
++
++/* No /proc, no dlopen, no threads.  */
++#undef MD_EXEC_PREFIX
++#undef MD_STARTFILE_PREFIX
++
++/* From aix.h; macos.h left them out, and then alloca () hands out memory that overlaps the local variables.  */
++#undef RS6000_STARTING_FRAME_OFFSET
++#define RS6000_STARTING_FRAME_OFFSET					\
++  (cfun->calls_alloca							\
++   ? RS6000_ALIGN (crtl->outgoing_args_size + RS6000_SAVE_AREA, 16)	\
++   : (RS6000_ALIGN (crtl->outgoing_args_size, 16) + RS6000_SAVE_AREA))
++
++#undef STACK_DYNAMIC_OFFSET
++#define STACK_DYNAMIC_OFFSET(FUNDECL)					\
++   RS6000_ALIGN (crtl->outgoing_args_size.to_constant ()		\
++		 + STACK_POINTER_OFFSET, 16)
++
+--- a/gcc/gcc/config/rs6000/machten.opt
++++ b/gcc/gcc/config/rs6000/machten.opt
+@@ -0,0 +1,5 @@
++; Tenon's option for the stack size of a program.
++
++Xlstack=
++Driver Joined
++-Xlstack=<bytes>	Give the program a stack of this size.
+--- a/gcc/gcc/config/rs6000/rs6000.cc
++++ b/gcc/gcc/config/rs6000/rs6000.cc
+@@ -14898,6 +14898,10 @@
+ /* Return a template string for assembly to emit when making an
+    external call.  FUNOP is the call mem argument operand number.  */
+ 
++#ifndef MT_CALL_SLOT
++#define MT_CALL_SLOT "\n\tnop"
++#endif
++
+ static const char *
+ rs6000_call_template_1 (rtx *operands, unsigned int funop, bool sibcall)
+ {
+@@ -14927,7 +14931,7 @@
+     sprintf (str, "b%s %s@notoc%s", sibcall ? "" : "l", z, arg);
+   else if (DEFAULT_ABI == ABI_AIX || DEFAULT_ABI == ABI_ELFv2)
+     sprintf (str, "b%s %s%s%s", sibcall ? "" : "l", z, arg,
+-	     sibcall ? "" : "\n\tnop");
++	     sibcall ? "" : MT_CALL_SLOT);
+   else if (DEFAULT_ABI == ABI_V4)
+     sprintf (str, "b%s %s%s%s", sibcall ? "" : "l", z, arg,
+ 	     flag_pic ? "@plt" : "");
+@@ -16751,11 +16755,38 @@
+    instruction in MODE.  For QI/HImode, possibly use a pattern than includes
+    the zero_extend operation.  */
+ 
++#ifdef TARGET_MACHTEN
++/* MachTen's structures are packed to two bytes, so a word can sit where
++   lwarx and stwcx. never succeed.  The reservation is taken on the word the
++   stack pointer points at instead, the back chain, which gets its own value
++   back; an interrupt in between still makes the store fail and the loop run
++   again.  There are no threads.  */
++static GTY(()) rtx machten_back_chain;
++
++static rtx
++machten_reservation (void)
++{
++  rtx slot = gen_rtx_MEM (SImode, stack_pointer_rtx);
++  MEM_VOLATILE_P (slot) = 1;
++  return slot;
++}
++#endif
++
+ static void
+ emit_load_locked (machine_mode mode, rtx reg, rtx mem)
+ {
+   rtx (*fn) (rtx, rtx) = NULL;
+ 
++#ifdef TARGET_MACHTEN
++  if (mode == SImode && GET_MODE (mem) == SImode)
++    {
++      machten_back_chain = gen_reg_rtx (SImode);
++      emit_insn (gen_load_lockedsi (machten_back_chain, machten_reservation ()));
++      emit_move_insn (reg, mem);
++      return;
++    }
++#endif
++
+   switch (mode)
+     {
+     case E_QImode:
+@@ -16792,6 +16823,20 @@
+ {
+   rtx (*fn) (rtx, rtx, rtx) = NULL;
+ 
++#ifdef TARGET_MACHTEN
++  if (GET_MODE (mem) == SImode)
++    {
++      rtx_code_label *skip = gen_label_rtx ();
++      rtx lost = gen_rtx_NE (VOIDmode, res, const0_rtx);
++      emit_insn (gen_store_conditionalsi (res, machten_reservation (),
++					  machten_back_chain));
++      emit_unlikely_jump (lost, gen_rtx_LABEL_REF (VOIDmode, skip));
++      emit_move_insn (mem, gen_lowpart (SImode, val));
++      emit_label (skip);
++      return;
++    }
++#endif
++
+   switch (mode)
+     {
+     case E_QImode:
+--- a/gcc/gcc/config.gcc
++++ b/gcc/gcc/config.gcc
+@@ -3289,6 +3289,14 @@
+ 	extra_objs="pru-pragma.o pru-passes.o"
+ 	use_gcc_stdint=wrap
+ 	;;
++powerpc-*-machten*)
++	tm_file="${tm_file} rs6000/xcoff.h rs6000/macos.h rs6000/machten.h"
++	tmake_file="rs6000/t-macos"
++	extra_options="${extra_options} rs6000/aix64.opt rs6000/machten.opt"
++	use_collect2=yes
++	use_gcc_stdint=none
++	extra_headers=
++	;;
+ powerpc-apple-macos*)
+ 	tm_file="${tm_file} rs6000/xcoff.h rs6000/macos.h"
+ 	tmake_file="rs6000/t-macos"
+--- a/gcc/gcc/diagnostics/context.cc
++++ b/gcc/gcc/diagnostics/context.cc
+@@ -1672,7 +1672,9 @@
+   if (kind == diagnostics::kind::permerror)
+     {
+       diagnostic_set_info (&diagnostic, gmsgid, ap, richloc,
++			   /* nobody can fix the headers of a dead system */
+ 			   (m_permissive
++			    || in_system_header_at (richloc->get_loc ())
+ 			    ? diagnostics::kind::warning
+ 			    : diagnostics::kind::error));
+       diagnostic.m_option_id = (opt_id.m_idx != -1 ? opt_id : m_opt_permissive);
+--- a/gcc/gcc/ginclude/stddef.h
++++ b/gcc/gcc/ginclude/stddef.h
+@@ -133,6 +133,10 @@
+ 
+ /* Define this type if we are doing the whole job,
+    or if we want this type in particular.  */
++/* 4.4BSD's machine/ansi.h defines _BSD_x_T_ while x_t is still to be defined, the other way round from here.  */
++#if defined (__MACHTEN__) && (defined (_STDDEF_H) || defined (__need_ptrdiff_t))
++#undef _BSD_PTRDIFF_T_
++#endif
+ #if defined (_STDDEF_H) || defined (__need_ptrdiff_t)
+ #ifndef _PTRDIFF_T	/* in case <sys/types.h> has defined it. */
+ #ifndef _T_PTRDIFF_
+@@ -178,6 +182,9 @@
+ 
+ /* Define this type if we are doing the whole job,
+    or if we want this type in particular.  */
++#if defined (__MACHTEN__) && (defined (_STDDEF_H) || defined (__need_size_t))
++#undef _BSD_SIZE_T_
++#endif
+ #if defined (_STDDEF_H) || defined (__need_size_t)
+ #ifndef __size_t__	/* BeOS */
+ #ifndef __SIZE_T__	/* Cray Unicos/Mk */
+@@ -260,6 +267,9 @@
+ 
+ /* Define this type if we are doing the whole job,
+    or if we want this type in particular.  */
++#if defined (__MACHTEN__) && (defined (_STDDEF_H) || defined (__need_wchar_t))
++#undef _BSD_WCHAR_T_
++#endif
+ #if defined (_STDDEF_H) || defined (__need_wchar_t)
+ #ifndef __wchar_t__	/* BeOS */
+ #ifndef __WCHAR_T__	/* Cray Unicos/Mk */
+@@ -343,6 +353,9 @@
+ #ifndef __cplusplus
+ typedef __WCHAR_TYPE__ wchar_t;
+ #endif
++#ifdef __MACHTEN__	/* its headers make both at once */
++typedef __WCHAR_TYPE__ rune_t;
++#endif
+ #endif
+ #endif
+ #endif
+@@ -376,6 +389,18 @@
+ #undef __need_wint_t
+ #endif
+ 
++#if defined (__MACHTEN__)
++#ifdef _GCC_PTRDIFF_T
++#undef _BSD_PTRDIFF_T_
++#endif
++#ifdef _GCC_SIZE_T
++#undef _BSD_SIZE_T_
++#endif
++#ifdef _GCC_WCHAR_T
++#undef _BSD_WCHAR_T_
++#endif
++#endif
++
+ #if defined(__NetBSD__)
+ /*  The references to _GCC_PTRDIFF_T_, _GCC_SIZE_T_, and _GCC_WCHAR_T_
+     are probably typos and should be removed before 2.8 is released.  */
+--- a/gcc/gcc/Makefile.in
++++ b/gcc/gcc/Makefile.in
+@@ -1134,7 +1134,7 @@
+ # Use the "pic" build of libiberty if --enable-host-shared or --enable-host-pie,
+ # unless we are building for mingw.
+ LIBIBERTY_PICDIR=$(if $(findstring mingw,$(host)),,pic)
+-ifneq ($(enable_host_shared)$(enable_host_pie),)
++ifneq ($(filter yes,$(enable_host_shared) $(enable_host_pie)),)
+ LIBIBERTY = ../libiberty/$(LIBIBERTY_PICDIR)/libiberty.a
+ else
+ LIBIBERTY = ../libiberty/libiberty.a
+--- a/gcc/gcc/stor-layout.cc
++++ b/gcc/gcc/stor-layout.cc
+@@ -801,7 +801,11 @@
+       else
+ 	mfa = maximum_field_alignment;
+       /* Should this be controlled by DECL_USER_ALIGN, too?  */
+-      if (mfa != 0)
++      if (mfa != 0
++#ifdef TARGET_MACHTEN  /* the packing is the ABI there, _Alignas a wish */
++	  && !DECL_USER_ALIGN (decl)
++#endif
++	  )
+ 	SET_DECL_ALIGN (decl, MIN (DECL_ALIGN (decl), mfa));
+     }
+ 
+--- a/gcc/libgcc/config.host
++++ b/gcc/libgcc/config.host
+@@ -1377,7 +1377,7 @@
+ 	tmake_file="t-fdpbit rs6000/t-ppc64-fp rs6000/t-slibgcc-aix rs6000/t-ibm-ldouble rs6000/t-aix-cxa"
+ 	extra_parts="crtcxa.o crtcxa_s.o crtdbase.o crtcxa_64.o crtcxa_64_s.o crtdbase_64.o"
+ 	;;
+-powerpc-*-macos)
++powerpc-*-macos | powerpc-*-machten*)
+ 	tmake_file="t-fdpbit rs6000/t-ibm-ldouble"
+ 	;;
+ rl78-*-elf)
+--- a/gcc/libstdc++-v3/configure
++++ b/gcc/libstdc++-v3/configure
+@@ -42693,7 +42693,7 @@
+ 
+ 
+     ;;
+-  *-mingw32*)
++  *-mingw32* | *-machten*)
+ 
+   # If we're not using GNU ld, then there's no point in even trying these
+   # tests.  Check for that first.  We should have already tested for gld
+--- a/gcc/libstdc++-v3/crossconfig.m4
++++ b/gcc/libstdc++-v3/crossconfig.m4
+@@ -190,7 +190,7 @@
+     AC_CHECK_FUNCS(secure_getenv)
+     AM_ICONV
+     ;;
+-  *-mingw32*)
++  *-mingw32* | *-machten*)
+     GLIBCXX_CHECK_LINKER_FEATURES
+     GLIBCXX_CHECK_MATH_SUPPORT
+     GLIBCXX_CHECK_STDLIB_SUPPORT
+Only in ../pristine/gcc: newlib

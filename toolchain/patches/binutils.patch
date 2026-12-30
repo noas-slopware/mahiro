@@ -1,0 +1,145 @@
+--- a/binutils/bfd/config.bfd
++++ b/binutils/bfd/config.bfd
+@@ -1183,7 +1183,7 @@
+     targ_selvecs="mach_o_be_vec mach_o_le_vec mach_o_fat_vec pef_vec pef_xlib_vec sym_vec"
+     targ_archs="$targ_archs bfd_i386_arch"
+     ;;
+-  powerpc-*-macos*)
++  powerpc-*-macos* | powerpc-*-machten*)
+     targ_cflags=-DAIX_WEAK_SUPPORT
+     targ_selvecs=powerpc_xcoff_vec
+     targ_defvec=powerpc_xcoff_vec
+--- a/binutils/bfd/xcofflink.c
++++ b/binutils/bfd/xcofflink.c
+@@ -1993,12 +1993,18 @@
+ 
+ 	  if (xcoff_link_add_symbols_to_hash_table (sym, aux))
+ 	    {
+-	      csect->flags |= SEC_IS_COMMON;
+-	      // Retro68: see AutomatedTests/LocalStatic.cc
+-	      if (sym.n_sclass != C_AIX_WEAKEXT)
+-	        csect->size = 0;
+ 	      section = csect;
+-	      value = aux.x_csect.x_scnlen.u64;
++	      if (sym.n_sclass == C_AIX_WEAKEXT)
++		/* The generic linker knows no weak commons, it takes this for
++		   an ordinary weak definition.  So make it one: at the start
++		   of its own csect.  */
++		value = 0;
++	      else
++		{
++		  csect->flags |= SEC_IS_COMMON;
++		  csect->size = 0;
++		  value = aux.x_csect.x_scnlen.u64;
++		}
+ 	    }
+ 
+ 	  break;
+@@ -2199,16 +2205,19 @@
+ 	  if (!ok)
+ 	    goto error_return;
+ 
+-	  if (smtyp == XTY_CM)
++	  if (smtyp == XTY_CM && sym.n_sclass == C_AIX_WEAKEXT)
++	    {
++	      /* Somebody else's definition won: don't waste the space.  */
++	      if ((*sym_hash)->root.type != bfd_link_hash_defweak
++		  || (*sym_hash)->root.u.def.section != csect)
++		csect->size = 0;
++	    }
++	  else if (smtyp == XTY_CM)
+ 	    {
+ 	      if ((*sym_hash)->root.type != bfd_link_hash_common
+ 		  || (*sym_hash)->root.u.c.p->section != csect)
+-		{
+-		  // Retro68: see AutomatedTests/LocalStatic.cc
+-		  if ((*sym_hash)->root.type != bfd_link_hash_defweak)
+-		    /* We don't need the common csect we just created.  */
+-		     csect->size = 0;
+-		}
++		/* We don't need the common csect we just created.  */
++		csect->size = 0;
+ 	      else
+ 		(*sym_hash)->root.u.c.p->alignment_power
+ 		  = csect->alignment_power;
+@@ -2219,7 +2228,7 @@
+ 	      int flag;
+ 
+ 	      if (smtyp == XTY_ER
+-		  || smtyp == XTY_CM
++		  || (smtyp == XTY_CM && sym.n_sclass != C_AIX_WEAKEXT)
+ 		  || section == bfd_und_section_ptr)
+ 		flag = XCOFF_REF_REGULAR;
+ 	      else
+--- a/binutils/binutils/configure
++++ b/binutils/binutils/configure
+@@ -16506,7 +16506,7 @@
+ 	;;
+     powerpc*-aix5.[01])
+ 	;;
+-    powerpc*-aix[5-9].* | powerpc-*-macos*)
++    powerpc*-aix[5-9].* | powerpc-*-macos* | powerpc-*-machten*)
+ 	OBJDUMP_DEFS="-DAIX_WEAK_SUPPORT"
+ 	;;
+     esac
+--- a/binutils/gas/configure
++++ b/binutils/gas/configure
+@@ -12531,7 +12531,7 @@
+ 
+       ppc-*-aix5.[01]*)
+ 	;;
+-      ppc-*-aix[5-9].* | ppc-*-macos*)
++      ppc-*-aix[5-9].* | ppc-*-macos* | ppc-*-machten*)
+ 
+ $as_echo "#define AIX_WEAK_SUPPORT 1" >>confdefs.h
+ 
+--- a/binutils/gas/configure.ac
++++ b/binutils/gas/configure.ac
+@@ -271,7 +271,7 @@
+ changequote(,)dnl
+       ppc-*-aix5.[01]*)
+ 	;;
+-      ppc-*-aix[5-9].* | ppc-*-macos*)
++      ppc-*-aix[5-9].* | ppc-*-macos* | ppc-*-machten*)
+ changequote([,])dnl
+ 	AC_DEFINE(AIX_WEAK_SUPPORT, 1,
+ 		  [Define if using AIX 5.2 value for C_WEAKEXT.])
+--- a/binutils/gas/configure.tgt
++++ b/binutils/gas/configure.tgt
+@@ -365,7 +365,7 @@
+   ppc-*-eabi* | ppc-*-sysv4*)		fmt=elf ;;
+   ppc-*-haiku*)				fmt=elf em=haiku ;;
+   ppc-*-linux-*)			fmt=elf em=linux ;;
+-  ppc-*-macos*)				fmt=coff em=macos ;;
++  ppc-*-macos* | ppc-*-machten*)				fmt=coff em=macos ;;
+   ppc-*-nto*)				fmt=elf ;;
+   ppc-*-kaos*)				fmt=elf ;;
+ 
+--- a/binutils/ld/configure.tgt
++++ b/binutils/ld/configure.tgt
+@@ -755,7 +755,7 @@
+ 			;;
+ powerpcle-*-nto*)	targ_emul=elf32lppcnto
+ 			;;
+-powerpc-*-macos*)	targ_emul=ppcmacos
++powerpc-*-macos* | powerpc-*-machten*)	targ_emul=ppcmacos
+ 			targ_extra_ofiles=
+ 			;;
+ powerpc-*-aix[5-9]*)	targ_emul=aix5ppc
+--- a/binutils/ld/plugin.c
++++ b/binutils/ld/plugin.c
+@@ -239,6 +239,14 @@
+   return error_plugin ? error_plugin : _("<no plugin>");
+ }
+ 
++#ifndef RTLD_NOW  /* a host without dynamic loading, such as MachTen */
++#define RTLD_NOW 2
++#undef dlopen
++#undef dlerror
++#define dlopen(name, mode) ((void *) 0)
++#define dlerror() "no dynamic loading here"
++#endif
++
+ /* Handle -plugin arg: find and load plugin, or return error.  */
+ void
+ plugin_opt_plugin (const char *plugin)

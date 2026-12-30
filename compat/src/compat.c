@@ -140,6 +140,29 @@ static size_t narrow(char *b, const wchar_t *s, size_t n) { size_t i = 0; while 
 long wcstol(const wchar_t *s, wchar_t **e, int base) { char b[80], *p; long r; narrow(b, s, 80); r = strtol(b, &p, base); if (e) *e = (wchar_t *)s + (p - b); return r; }
 unsigned long wcstoul(const wchar_t *s, wchar_t **e, int base) { char b[80], *p; unsigned long r; narrow(b, s, 80); r = strtoul(b, &p, base); if (e) *e = (wchar_t *)s + (p - b); return r; }
 double wcstod(const wchar_t *s, wchar_t **e) { char b[80], *p; double r; narrow(b, s, 80); r = strtod(b, &p); if (e) *e = (wchar_t *)s + (p - b); return r; }
+long double wcstold(const wchar_t *s, wchar_t **e) { return wcstod(s, e); }
+float wcstof(const wchar_t *s, wchar_t **e) { char b[80], *p; float r; narrow(b, s, 80); r = strtof(b, &p); if (e) *e = (wchar_t *)s + (p - b); return r; }
+long long wcstoll(const wchar_t *s, wchar_t **e, int base) { char b[80], *p; long long r; narrow(b, s, 80); r = strtoll(b, &p, base); if (e) *e = (wchar_t *)s + (p - b); return r; }
+unsigned long long wcstoull(const wchar_t *s, wchar_t **e, int base) { char b[80], *p; unsigned long long r; narrow(b, s, 80); r = strtoull(b, &p, base); if (e) *e = (wchar_t *)s + (p - b); return r; }
+/* the wide printf family goes through the narrow one (field widths count bytes) */
+static char *mbs(const wchar_t *w) { size_t n = wcslen(w) * 4 + 1; char *b = malloc(n); if (b && wcstombs(b, w, n) == (size_t)-1) { free(b); b = 0; } return b; }
+int vfwprintf(FILE *f, const wchar_t *w, va_list ap) { char *b = mbs(w); int r; if (!b) return -1; r = vfprintf(f, b, ap); free(b); return r; }
+int vwprintf(const wchar_t *w, va_list ap) { return vfwprintf(stdout, w, ap); }
+int fwprintf(FILE *f, const wchar_t *w, ...) { va_list ap; int r; va_start(ap, w); r = vfwprintf(f, w, ap); va_end(ap); return r; }
+int wprintf(const wchar_t *w, ...) { va_list ap; int r; va_start(ap, w); r = vfwprintf(stdout, w, ap); va_end(ap); return r; }
+int vswprintf(wchar_t *d, size_t n, const wchar_t *w, va_list ap) {
+	char *b = mbs(w), *o = 0; int r = -1; va_list aq; size_t l;
+	if (!b) return -1;
+	va_copy(aq, ap); r = vsnprintf(0, 0, b, aq); va_end(aq);
+	if (r >= 0 && (o = malloc(r + 1))) { vsnprintf(o, r + 1, b, ap); l = mbstowcs(d, o, n); r = l == (size_t)-1 || l >= n ? -1 : (int)l; if (r < 0 && n) d[n - 1] = 0; } else r = -1;
+	free(o); free(b); return r;
+}
+int swprintf(wchar_t *d, size_t n, const wchar_t *w, ...) { va_list ap; int r; va_start(ap, w); r = vswprintf(d, n, w, ap); va_end(ap); return r; }
+size_t wcsftime(wchar_t *d, size_t n, const wchar_t *w, const struct tm *t) {
+	char *b = mbs(w), *o = malloc(n * 4 + 1); size_t l = 0;
+	if (b && o && strftime(o, n * 4 + 1, b, t)) { l = mbstowcs(d, o, n); if (l >= n) l = 0; }
+	free(b); free(o); return l;
+}
 wint_t fgetwc(FILE *f) {
 	mbstate_t st = {0}; wchar_t w; char c; int i; size_t r;
 	while ((i = getc(f)) != EOF) { c = i; r = mbrtowc(&w, &c, 1, &st); if (r == (size_t)-1) return WEOF; if (r != (size_t)-2) return w; }
@@ -192,7 +215,13 @@ char *mkdtemp(char *t) {
 }
 
 /* ---- time ---- */
-int clock_gettime(int id, struct timespec *t) { struct timeval v; if (gettimeofday(&v, 0)) return -1; t->tv_sec = v.tv_sec; t->tv_nsec = v.tv_usec * 1000; return 0; }
+int clock_gettime(int id, struct timespec *t) {
+	static struct timeval last; struct timeval v;
+	if (id != CLOCK_REALTIME && id != CLOCK_MONOTONIC) { errno = EINVAL; return -1; }
+	if (gettimeofday(&v, 0)) return -1;
+	if (id == CLOCK_MONOTONIC) { if (timercmp(&v, &last, <)) v = last; else last = v; }  /* the wall clock, but it never goes back */
+	t->tv_sec = v.tv_sec; t->tv_nsec = v.tv_usec * 1000; return 0;
+}
 int clock_getres(int id, struct timespec *t) { if (t) { t->tv_sec = 0; t->tv_nsec = 1000000000 / 60; } return 0; }
 int nanosleep(const struct timespec *t, struct timespec *rem) {
 	struct timeval v, a, b;
@@ -294,3 +323,5 @@ const char *gai_strerror(int e) {
 }
 /* 4.4BSD can only tell a process its own group */
 pid_t getpgid(pid_t p) { if (p == 0 || p == getpid()) return getpgrp(); errno = EPERM; return -1; }
+int mt_usleep(unsigned u) { struct timespec t; t.tv_sec = u / 1000000; t.tv_nsec = u % 1000000 * 1000; return nanosleep(&t, 0); }
+int vfscanf(FILE *f, const char *s, va_list a) { return __svfscanf(f, s, a); }

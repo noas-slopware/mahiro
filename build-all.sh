@@ -1,4 +1,15 @@
 #!/bin/sh
 # compat library, then every package, into $W/stage. Stops at the first failure.
-cd "$(dirname "$0")" || exit 1; sh fetch.sh && sh toolchain/setup.sh && sh compat/build.sh || exit 1
-W=${MT_WORK:-$HOME/.cache/g4-machten}; mkdir -p "$W/build"; for p in ${*:-dash zlib ncurses mbedtls less tcsh nano vim curl carl sftp dropbear perl git xterm locale jpeg png mosaic}; do echo "== $p"; t=$(date +%s); L="$W/build/$p.log"; sh pkgs/$p/build.sh > "$L" 2>&1 || { tail -30 "$L"; echo "FAILED: $p"; exit 1; }; echo "   ok, $(($(date +%s) - t)) s"; done
+cd "$(dirname "$0")" || exit 1; W=${MT_WORK:-$HOME/.cache/g4-machten}; mkdir -p "$W/build"
+one() { t=$(date +%s); L="$W/build/$1.log"; sh pkgs/$1/build.sh > "$L" 2>&1 && echo "$1 ok, $(($(date +%s) - t)) s" || { tail -n 12 "$L" | cut -c1-300; echo "FAILED: $1"; return 1; }; }
+if [ "$1" ]; then for p; do one $p || exit 1; done; exit; fi
+sh fetch.sh && sh toolchain/setup.sh && sh compat/build.sh || exit 1
+# what a line needs is built by the lines above it
+while read l; do P=; for p in $l; do one $p & P="$P $!"; done < /dev/null; for i in $P; do wait $i || exit 1; done; done <<'L'
+zlib ncurses mbedtls bzip2 jpeg openssl locale
+png dash less tcsh nano curl infozip
+vim carl dropbear sftp bash perl
+git xterm mosaic lynx tcltk
+gnu coreutils
+python
+L

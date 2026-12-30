@@ -1,0 +1,154 @@
+// mtpef FILE: turn the XCOFF program ld just wrote into the PEF file MachTen runs, in place. gcc calls it after linking.
+// The library list, the stack size and the kind of every import have to be right: MachTen has no memory
+// protection, and a program that starts wrong takes the whole Mac with it.
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <algorithm>
+#include <map>
+#include <string>
+#include <vector>
+typedef std::vector<unsigned char> Buf;
+typedef std::string Str;
+
+static const char *prog;
+static void die(const char *f, const char *a = "") { fprintf(stderr, "mtpef: %s: ", prog); fprintf(stderr, f, a); fputc('\n', stderr); unlink(prog); exit(1); }
+static uint32_t g4(const unsigned char *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static unsigned g2(const unsigned char *p) { return p[0] << 8 | p[1]; }
+static void p4(Buf &b, uint32_t v) { b.push_back(v >> 24); b.push_back(v >> 16); b.push_back(v >> 8); b.push_back(v); }
+static void p2(Buf &b, unsigned v) { b.push_back(v >> 8); b.push_back(v); }
+
+// what a full install registers ("Tenon Libraries"), plus Mac OS itself
+static const char *const frags[] = { "libc", "libm", "libterm", "libcurses", "libncurses", "libutil", "libz", "libgthreads",
+	"libedit", "libgdbm", "libkvm", "librpc", "librx", "libbfd", "InterfaceLib", "libX11", "libXt", "libXaw", "libXext", "libXi",
+	"libXmu", "libXpm", "libXtst", "libXau", "libXdmcp", "libICE", "libSM", "libPEX5", "libXIE", "liboldX", "libolgx", "libxview",
+	"libXm", "libMrm" };
+
+struct Lib { Str name; std::vector<uint32_t> syms; };
+
+int main(int argc, char **argv)
+{
+	if (argc != 2) { fprintf(stderr, "usage: mtpef program\n"); return 2; }
+	prog = argv[1];
+	Buf in; FILE *f = fopen(prog, "rb"); struct stat st;
+	if (!f || fstat(fileno(f), &st)) { perror(prog); return 1; }
+	in.resize(st.st_size);
+	if (in.size() < 20 || fread(&in[0], 1, in.size(), f) != in.size()) { fclose(f); fprintf(stderr, "mtpef: %s: can't read it\n", prog); return 1; }
+	fclose(f);
+	const unsigned char *d = &in[0];
+	if (g4(d) == 0x4a6f7921) return 0;  // "Joy!", done already
+	if (g2(d) != 0x1df) { fprintf(stderr, "mtpef: %s: not an XCOFF program\n", prog); return 1; }
+
+	unsigned ns = g2(d + 2), oh = g2(d + 16);
+	if (oh < 72) die("no program header");
+	uint32_t entry = g4(d + 20 + 16), stack = g4(d + 20 + 52);  // o_entry, o_maxstack
+	if (!stack) stack = 262144;
+	uint32_t at[4] = {0, 0, 0, 0}, sz[4] = {0, 0, 0, 0}, va[4] = {0, 0, 0, 0}; int dnum = 0;
+	static const char *const want[] = { ".text", ".data", ".bss", ".loader" };
+	for (unsigned i = 0; i < ns; i++) {
+		const unsigned char *s = d + 20 + oh + 40 * i;
+		if (s + 40 > d + in.size()) die("cut off");
+		for (int k = 0; k < 4; k++) if (!strncmp((const char *)s, want[k], 8)) {
+			va[k] = g4(s + 8); sz[k] = g4(s + 16); at[k] = g4(s + 20);
+			if (k == 1) dnum = i + 1;
+			if (k != 2 && (at[k] > in.size() || sz[k] > in.size() - at[k])) die("cut off");
+		}
+	}
+	if (!sz[3]) die("no loader section");
+	if (va[1]) die("the data doesn't start at 0");
+	uint32_t total = sz[1];
+	if (sz[2]) {  // .bss starts later than .data ends when something in it is aligned, or a little earlier, in the zeros that pad .data
+		if (va[2] < sz[1]) for (uint32_t i = va[2]; i < sz[1]; i++) if (sz[1] - va[2] > 64 || d[at[1] + i]) die(".bss is not behind .data");
+		total = std::max(total, va[2] + sz[2]);
+	}
+	unsigned align = g2(d + 20 + 46);  // o_algndata, a power of two
+	if (align < 4 || align > 12) align = align > 12 ? 12 : 4;
+	// a program with a huge array in a function runs off its stack into somebody else's memory: look at every
+	// function's frame (stwu 1,-n(1), or stwux 1,1,x with x loaded just before) and leave 256 KB on top of the biggest
+	uint32_t big = 0; int32_t reg[32] = {0}; int age[32]; for (int i = 0; i < 32; i++) age[i] = 99;
+	for (uint32_t i = 0; i + 4 <= sz[0]; i += 4) {
+		uint32_t w = g4(d + at[0] + i), rd = w >> 21 & 31, ra = w >> 16 & 31; int32_t n = 0;
+		for (int k = 0; k < 32; k++) if (age[k] < 99) age[k]++;
+		if ((w & 0xfc1f0000) == 0x3c000000) { reg[rd] = (int32_t)(w << 16); age[rd] = 0; }  // lis
+		else if (w >> 26 == 24 && age[rd] < 16) { reg[ra] = reg[rd] | (int32_t)(w & 0xffff); age[ra] = 0; }  // ori
+		else if ((w & 0xffff0000) == 0x94210000) n = -(int32_t)(int16_t)w;
+		else if ((w & 0xffff07ff) == 0x7c21016e && age[w >> 11 & 31] < 16) n = -reg[w >> 11 & 31];
+		if (n > 0 && n < 0x4000000 && (uint32_t)n > big) big = n;
+	}
+	if (big > 16384 && stack < big + 262144) stack = (big + 262144 + 4095) & ~4095u;
+	const unsigned char *L = d + at[3];
+	uint32_t nsym = g4(L + 4), nrel = g4(L + 8), nimp = g4(L + 16), impoff = g4(L + 20), stoff = g4(L + 28);
+
+	Buf str; std::vector<Lib> libs(nimp);
+	const char *p = (const char *)L + impoff;
+	std::vector<uint32_t> nameoff(nimp);
+	for (uint32_t i = 0; i < nimp; i++) {
+		p += strlen(p) + 1; Str base = p; p += strlen(p) + 1; Str mem = p; p += strlen(p) + 1;
+		if (!i) continue;
+		Str n = mem.empty() ? base : mem; size_t dot = n.rfind('.');
+		if (dot != Str::npos) n.erase(dot);
+		if (!n.compare(0, 6, "liblib")) n.erase(0, 3);
+		bool ok = false;
+		for (size_t k = 0; k < sizeof frags / sizeof *frags; k++) if (n == frags[k]) ok = true;
+		if (!ok) die("MachTen has no shared library called %s, the program would only say \"I/O error\"", n.c_str());
+		libs[i].name = n; nameoff[i] = str.size(); str.insert(str.end(), n.c_str(), n.c_str() + n.size() + 1);
+	}
+	std::vector<uint32_t> cls(nsym), noff(nsym), index(nsym);
+	for (uint32_t i = 0; i < nsym; i++) {
+		const unsigned char *s = L + 32 + 24 * i; char nm[9] = ""; const char *n = nm;
+		if (g4(s)) memcpy(nm, s, 8); else n = (const char *)L + stoff + g4(s + 4);
+		if ((s[14] & 0xf8) != 0x40) continue;  // L_IMPORT
+		uint32_t lib = g4(s + 16);
+		if (!lib || lib >= nimp) die("nobody provides %s", n);
+		libs[lib].syms.push_back(i); noff[i] = str.size();
+		str.insert(str.end(), n, n + strlen(n) + 1);
+		cls[i] = s[15] == 10 ? 2 : 1;  // XMC_DS: a function descriptor (TVector), everything else is data
+	}
+	uint32_t nimports = 0; unsigned nl = 0;
+	for (uint32_t i = 1; i < nimp; i++) { for (size_t k = 0; k < libs[i].syms.size(); k++) index[libs[i].syms[k]] = nimports++; if (!libs[i].syms.empty()) nl++; }
+
+	Buf rel; const unsigned char *r = L + 32 + 24 * nsym;
+	for (uint32_t i = 0; i < nrel; i++, r += 12) {
+		uint32_t va = g4(r), sx = g4(r + 4);
+		if (g2(r + 8) != 0x1f00 || (int)g2(r + 10) != dnum) die("a relocation outside of .data (linked without -btextro?)");
+		p2(rel, 0xa000 | (va >> 16 & 0x3ff)); p2(rel, va);  // set position
+		if (sx == 0) p2(rel, 0x4000);  // by section C, one word
+		else if (sx < 3) p2(rel, 0x4200);  // by section D
+		else { uint32_t x = index[sx - 3]; p2(rel, 0xa400 | (x >> 16 & 0x3ff)); p2(rel, x); }
+	}
+	while (str.size() & 3) str.push_back(0);
+
+	uint32_t roff = 56 + 24 * nl + 4 * nimports + 12, soff = roff + rel.size(), eoff = soff + str.size();
+	Buf ld;
+	p4(ld, 1); p4(ld, entry); p4(ld, -1); p4(ld, 0); p4(ld, -1); p4(ld, 0);
+	p4(ld, nl); p4(ld, nimports); p4(ld, 1); p4(ld, roff); p4(ld, soff); p4(ld, eoff); p4(ld, 0); p4(ld, 0);
+	uint32_t first = 0;
+	for (uint32_t i = 1; i < nimp; i++) if (!libs[i].syms.empty()) {
+		p4(ld, nameoff[i]); p4(ld, 0); p4(ld, 0); p4(ld, libs[i].syms.size()); p4(ld, first); p4(ld, 0); first += libs[i].syms.size();
+	}
+	for (uint32_t i = 1; i < nimp; i++) for (size_t k = 0; k < libs[i].syms.size(); k++) { uint32_t s = libs[i].syms[k]; p4(ld, cls[s] << 24 | noff[s]); }
+	p2(ld, 1); p2(ld, 0); p4(ld, rel.size() / 2); p4(ld, 0);
+	ld.insert(ld.end(), rel.begin(), rel.end()); ld.insert(ld.end(), str.begin(), str.end());
+	p4(ld, 0);  // the empty export hash table
+
+	Buf h; uint32_t o = 40 + 3 * 28;
+	p4(h, 0x4a6f7921); p4(h, 0x70656666); p4(h, 0x70777063); p4(h, 1); p4(h, 0); p4(h, 0); p4(h, 0); p4(h, 0); p2(h, 3); p2(h, 2); p4(h, 0);
+	h[36] = stack >> 24; h[37] = stack >> 16; h[38] = stack >> 8; h[39] = stack;  // Tenon's: the reserved word is the stack size
+	struct { uint32_t total, size; int kind, share; } sec[3] = { { sz[0], sz[0], 0, 4 }, { total, sz[1], 1, 1 }, { 0, (uint32_t)ld.size(), 4, 4 } };
+	for (int i = 0; i < 3; i++) {
+		p4(h, -1); p4(h, 0); p4(h, sec[i].total); p4(h, i == 2 ? 0 : sec[i].size); p4(h, sec[i].size); p4(h, o); o += sec[i].size;
+		h.push_back(sec[i].kind); h.push_back(sec[i].share); h.push_back(i == 1 ? align : 2); h.push_back(0);
+	}
+	Str tmp = Str(prog) + ".pef";
+	f = fopen(tmp.c_str(), "wb");
+	if (!f) { perror(tmp.c_str()); return 1; }
+	bool ok = fwrite(&h[0], 1, h.size(), f) == h.size() && fwrite(d + at[0], 1, sz[0], f) == sz[0]
+		&& fwrite(d + at[1], 1, sz[1], f) == sz[1] && fwrite(&ld[0], 1, ld.size(), f) == ld.size();
+	if (fclose(f)) ok = false;
+	// never leave half a program behind: running one crashes the Mac
+	if (!ok || chmod(tmp.c_str(), st.st_mode & 07777) || rename(tmp.c_str(), prog)) { fprintf(stderr, "mtpef: %s: can't write it, disk full?\n", prog); unlink(tmp.c_str()); unlink(prog); return 1; }
+	return 0;
+}

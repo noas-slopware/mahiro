@@ -12,3 +12,9 @@ int fstatfs(int, struct statfs *);
 }
 #endif
 #endif
+#ifndef KERNEL
+#ifdef __cplusplus
+extern "C"
+#endif
+int getmntinfo(struct statfs **, int);
+#endif

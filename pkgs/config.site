@@ -18,3 +18,27 @@ ac_cv_c_undeclared_builtin_options='none needed'
 # a macro in <dirent.h>
 ac_cv_func_dirfd=yes
 ac_cv_have_decl_dirfd=yes
+# musl's multibyte functions, in libmtcompat
+gl_cv_func_mbrtowc_C_locale_sans_EILSEQ=yes
+gl_cv_func_mbrtowc_incomplete_state=yes
+gl_cv_func_mbrtowc_null_arg1=yes
+gl_cv_func_mbrtowc_retval=yes
+gl_cv_func_mbrtowc_nul_retval=yes
+gl_cv_func_mbrtowc_stores_incomplete=no
+gl_cv_func_mbrtowc_empty_input=yes
+gl_cv_func_mbrtowc_invalid_UTF8=yes
+gl_cv_func_mbrtoc32_empty_input=yes
+gl_cv_func_mbrtoc32_C_locale_sans_EILSEQ=yes
+gl_cv_func_mbsrtowcs_works=yes
+gl_cv_func_wcrtomb_works=yes
+gl_cv_func_fnmatch_posix=no
+gl_cv_func_fnmatch_gnu=no
+gl_cv_func_strcasecmp_works=yes
+gl_cv_func_mbrtowc_sanitycheck=yes
+gl_cv_func_mbrtoc32_sanitycheck=yes
+gl_cv_func_mbrtoc32_utf8_locale_works=yes
+gl_cv_func_c32rtomb_sanitycheck=yes
+gl_cv_func_c32rtomb_retval=yes
+# there is a <sys/mman.h>, but no mmap
+ac_cv_header_sys_mman_h=no
+ac_cv_func_mmap=no

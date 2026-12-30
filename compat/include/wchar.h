@@ -29,9 +29,10 @@ wchar_t *wcpcpy(wchar_t *, const wchar_t *), *wcpncpy(wchar_t *, const wchar_t *
 int wcscmp(const wchar_t *, const wchar_t *), wcsncmp(const wchar_t *, const wchar_t *, size_t), wmemcmp(const wchar_t *, const wchar_t *, size_t), wcscoll(const wchar_t *, const wchar_t *);
 int wcscasecmp(const wchar_t *, const wchar_t *), wcsncasecmp(const wchar_t *, const wchar_t *, size_t);
 size_t wcslen(const wchar_t *), wcsnlen(const wchar_t *, size_t), wcsspn(const wchar_t *, const wchar_t *), wcscspn(const wchar_t *, const wchar_t *), wcsxfrm(wchar_t *, const wchar_t *, size_t);
-long wcstol(const wchar_t *, wchar_t **, int); unsigned long wcstoul(const wchar_t *, wchar_t **, int); double wcstod(const wchar_t *, wchar_t **);
+long wcstol(const wchar_t *, wchar_t **, int); unsigned long wcstoul(const wchar_t *, wchar_t **, int); double wcstod(const wchar_t *, wchar_t **); long double wcstold(const wchar_t *, wchar_t **); float wcstof(const wchar_t *, wchar_t **);
+long long wcstoll(const wchar_t *, wchar_t **, int); unsigned long long wcstoull(const wchar_t *, wchar_t **, int);
 wint_t fgetwc(FILE *), getwc(FILE *), getwchar(void), fputwc(wchar_t, FILE *), putwc(wchar_t, FILE *), putwchar(wchar_t), ungetwc(wint_t, FILE *);
-wchar_t *fgetws(wchar_t *, int, FILE *); int fputws(const wchar_t *, FILE *); int swprintf(wchar_t *, size_t, const wchar_t *, ...); size_t wcsftime(wchar_t *, size_t, const wchar_t *, const struct tm *);
+wchar_t *fgetws(wchar_t *, int, FILE *); int fputws(const wchar_t *, FILE *); int swprintf(wchar_t *, size_t, const wchar_t *, ...), vswprintf(wchar_t *, size_t, const wchar_t *, va_list), wprintf(const wchar_t *, ...), vwprintf(const wchar_t *, va_list), fwprintf(FILE *, const wchar_t *, ...), vfwprintf(FILE *, const wchar_t *, va_list); size_t wcsftime(wchar_t *, size_t, const wchar_t *, const struct tm *);
 int iswalnum(wint_t), iswalpha(wint_t), iswblank(wint_t), iswcntrl(wint_t), iswdigit(wint_t), iswgraph(wint_t), iswlower(wint_t), iswprint(wint_t), iswpunct(wint_t), iswspace(wint_t), iswupper(wint_t), iswxdigit(wint_t);
 wint_t towlower(wint_t), towupper(wint_t), towctrans(wint_t, wctrans_t); int iswctype(wint_t, wctype_t); wctype_t wctype(const char *); wctrans_t wctrans(const char *);
 #ifdef __cplusplus

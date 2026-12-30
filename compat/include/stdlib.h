@@ -11,9 +11,7 @@ extern int mt_mb_cur_max;
 #define MB_CUR_MAX mt_mb_cur_max
 long long strtoll(const char *, char **, int); unsigned long long strtoull(const char *, char **, int);
 long long atoll(const char *); long long llabs(long long); float strtof(const char *, char **); long double strtold(const char *, char **);
-#ifndef __cplusplus
 typedef struct { long long quot, rem; } lldiv_t; lldiv_t lldiv(long long, long long);
-#endif
 void _Exit(int); int mkstemp(char *); char *mkdtemp(char *); int mkstemps(char *, int); char *mktemp(char *);
 void *reallocarray(void *, size_t, size_t); int posix_memalign(void **, size_t, size_t); void *aligned_alloc(size_t, size_t);
 unsigned arc4random(void); void arc4random_buf(void *, size_t); unsigned arc4random_uniform(unsigned);

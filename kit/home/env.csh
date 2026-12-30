@@ -10,6 +10,7 @@ if (-x /opt/saner/bin/less) then
 	setenv LESS -iMR
 	alias more less
 	alias ssh dbclient
+	alias ls 'ls --color=auto'
 	if ($?tcsh) then
 	    bindkey "\e[3~" delete-char
 	    bindkey "\e[H" beginning-of-line
