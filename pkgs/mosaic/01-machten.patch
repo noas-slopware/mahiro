@@ -157,7 +157,12 @@
  $(OBJS): HTUtils.h
 --- a/src/readPNG.c
 +++ b/src/readPNG.c
-@@ -77,340 +77,87 @@
+@@ -73,344 +73,104 @@
+ 
+ #include <stdio.h>
+ #include <X11/Intrinsic.h>
++#include <X11/StringDefs.h>
+ 
  #include "mosaic.h"
  #include "readPNG.h"
  
@@ -171,8 +176,11 @@
 -#ifndef DISABLE_TRACE
 -extern int srcTrace;
 -#endif
--
-+/* For libpng 1.6: everything is read as 8-bit RGB over the page's grey, then turned into at most 256 colours:
++extern Widget view;
++extern int installed_colormap;
++extern Colormap installed_cmap;
+ 
++/* For libpng 1.6: everything is read as 8-bit RGB over the page's background, then turned into at most 256 colours:
 + * the image's own ones if there are that few, otherwise a 6x6x6 cube with ordered dithering. */
  unsigned char *
 -ReadPNG(FILE *infile,int *width, int *height, XColor *colrs)
@@ -503,7 +511,9 @@
 +	static const unsigned char bayer[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
 +	png_struct *png = NULL;
 +	png_info *info = NULL;
-+	png_color_16 grey, *bg;
++	png_color_16 page;
++	XColor c;
++	Pixel pixel;
 +	png_byte *volatile rgb = NULL, sig[8];
 +	png_byte **volatile rows = NULL;
 +	unsigned char *volatile pix = NULL;
@@ -525,10 +535,16 @@
 +	png_set_expand(png);
 +	if (depth == 16) png_set_strip_16(png);
 +	if (!(type & PNG_COLOR_MASK_COLOR)) png_set_gray_to_rgb(png);
-+	memset(&grey, 0, sizeof grey);
-+	grey.red = grey.green = grey.blue = grey.gray = depth == 16 ? 0xbfbf : 0xbf;
-+	if ((type & PNG_COLOR_MASK_ALPHA) || png_get_valid(png, info, PNG_INFO_tRNS))
-+		png_set_background(png, &grey, PNG_BACKGROUND_GAMMA_SCREEN, 0, 1.0);
++	if ((type & PNG_COLOR_MASK_ALPHA) || png_get_valid(png, info, PNG_INFO_tRNS)) {
++		/* the same background img.c uses for GIFs */
++		XtVaGetValues(view, XtNbackground, &pixel, NULL);
++		c.pixel = pixel;
++		XQueryColor(XtDisplay(view), installed_colormap ? installed_cmap : DefaultColormap(XtDisplay(view), DefaultScreen(XtDisplay(view))), &c);
++		i = depth == 16 ? 0 : 8;
++		memset(&page, 0, sizeof page);
++		page.red = c.red >> i; page.green = c.green >> i; page.blue = c.blue >> i; page.gray = page.green;
++		png_set_background(png, &page, PNG_BACKGROUND_GAMMA_SCREEN, 0, 1.0);
++	}
 +	png_set_interlace_handling(png);
 +	png_read_update_info(png, info);
 +	if (png_get_rowbytes(png, info) != w * 3) goto bad;
@@ -575,3 +591,18 @@
  
 -
  #endif
+--- a/src/gui.c
++++ b/src/gui.c
+@@ -3979,11 +3979,7 @@
+   win = mo_open_window 
+     (toplevel, startup_document ? startup_document : init_document, NULL);
+ 
+-  /* Check the Comment Card */
+-#ifdef PRERELEASE
+-  do_comment=0; /* Don't actually display the cc if we aren't in final release */
+-#endif
+-  CommentCard(win);
++  /* no survey popup: NCSA's server for it is long gone */
+ 
+   XtVaGetValues(win->scrolled_win,
+ 		WbNbodyColors,
