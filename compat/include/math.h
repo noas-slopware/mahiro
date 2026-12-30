@@ -1,3 +1,6 @@
+#include <sys/cdefs.h>
+#undef __pure  /* "const" return types clash with plain prototypes before C17 */
+#define __pure
 #include_next <math.h>
 #ifndef MT_MATH_H
 #define MT_MATH_H

@@ -1,3 +1,5 @@
+#include <sys/types.h>
+#include <netinet/in.h>
 #include_next <arpa/inet.h>
 #ifndef MT_INET_H
 #define MT_INET_H

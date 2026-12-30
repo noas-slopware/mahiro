@@ -1,0 +1,8 @@
+#!/bin/bash
+# cc for perl's Configure: programs it links run in the test VM
+T=$HOME/machten/toolchain/mtcc; "$T" "$@" || exit $?
+o=a.out; c=; p=; for a; do [ "$p" = -o ] && o=$a; [ "$a" = -c ] || [ "$a" = -E ] && c=1; p=$a; done
+[ -n "$c" ] && exit 0
+[ "$(head -c4 "$o" 2>/dev/null)" = "Joy!" ] || exit 0
+mv "$o" "$o.pef"; f=$(realpath "$o.pef")
+printf '#!/bin/bash\nexec %s/.cache/g4-machten/tools/runvm %q "$@"\n' "$HOME" "$f" > "$o"; chmod +x "$o"

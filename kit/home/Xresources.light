@@ -1,0 +1,9 @@
+!
+! light colours for the classic programs (xterm has its own in /opt/saner/share/app-defaults)
+XConsole*background:	#ffffff
+XConsole*foreground:	#1f2328
+XClock*background:	#ffffff
+XCalc*background:	#f8f9fa
+XMan*background:	#ffffff
+XEdit*background:	#ffffff
+XClipboard*background:	#ffffff

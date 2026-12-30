@@ -1,0 +1,99 @@
+#!/bin/sh
+# New programs for Power MachTen 4.1.4, in /opt/saner. Run as root in MachTen, from the folder this file is in:
+#	sh setup			install or update
+#	sh setup undo			put the changed files back (the programs stay in /opt, unused)
+#	sh setup user NAME		let another user have them too
+# MachTen's own programs are not touched. /opt is a file on the Mac disk: "MachTen 4.1.4:OPT_FFS".
+# ROOT= is only for tests.
+K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
+R=${ROOT:-}; SZ=${SIZE:-1024000}
+O=$R/opt/saner; F=/MachTen_Folder/OPT_FFS
+die() { echo "setup: $*"; exit 1; }
+[ "`whoami`" = root ] || die "only root can do this"
+
+# keep the first original of every file, and note the ones that did not exist
+keep() {
+	[ -d "$B" ] || mkdir "$B" || exit 1
+	[ -f "$B/$1" -o -f "$B/$1.none" ] && return
+	if [ -f "$2" ]; then cp -p "$2" "$B/$1" || exit 1; else : > "$B/$1.none" || exit 1; fi
+}
+back() {
+	if [ -f "$B/$1" ]; then cp -p "$B/$1" "$2" && echo "restored $2"
+	elif [ -f "$B/$1.none" ]; then rm -f "$2" && echo "removed $2"; fi
+}
+FILES="cshrc login profile bashrc Xresources xinitrc xsession steprc"
+
+# the login and X files of one home folder
+home() {
+	H=$1; B=$H/before-saner2
+	for f in $FILES; do keep $f "$H/.$f"; done
+	for f in cshrc login; do
+		[ -f "$H/.$f" ] && fgrep saner/etc/env "$H/.$f" >/dev/null || echo 'if (-r /opt/saner/etc/env.csh) source /opt/saner/etc/env.csh' >> "$H/.$f"
+	done
+	fgrep saner/etc/env "$H/.profile" >/dev/null 2>&1 || echo 'if [ -r /opt/saner/etc/env.sh ]; then . /opt/saner/etc/env.sh; fi' >> "$H/.profile"
+	if [ -f "$H/.bashrc" ]; then fgrep saner/etc/env "$H/.bashrc" >/dev/null || echo 'if [ -r /opt/saner/etc/env.sh ]; then . /opt/saner/etc/env.sh; fi' >> "$H/.bashrc"; fi
+	for f in xinitrc xsession; do
+		if [ -f "$B/$f" ]; then sed -f "$O/etc/xinitrc.sed" "$B/$f" > "$H/.$f.new" && cat "$H/.$f.new" > "$H/.$f"; rm -f "$H/.$f.new"; fi
+	done
+	if [ -f "$B/steprc" ]; then sed -f "$O/etc/light.sed" "$B/steprc" > "$H/.steprc.new" && cat "$H/.steprc.new" > "$H/.steprc"; rm -f "$H/.steprc.new"; fi
+	if [ -f "$B/Xresources" ]; then (cat "$B/Xresources"; cat "$O/etc/Xresources.light") > "$H/.Xresources"; fi
+}
+
+case $1 in
+undo)
+	U=${2:-root}; H=$R/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
+	[ -d "$B" ] || die "nothing to undo in $H"
+	for f in $FILES; do back $f "$H/.$f"; done
+	if [ $U = root ]; then back fstab "$R/etc/fstab"; back sshd-start "$R/usr/local/bin/sshd-start"; fi
+	rm -r "$B" && echo "done. The programs are still in /opt/saner."
+	echo "To get rid of them: restart MachTen, then put OPT_FFS in the Trash in the Finder."
+	exit 0 ;;
+user)
+	[ "$2" ] || die "whose?"; [ "$2" = root ] && die "root already has it"
+	H=`eval echo ~$2`; [ -d "$H" ] || die "no user $2"
+	[ -x "$O/sbin/newseed" ] || die "run plain setup first"
+	"$O/sbin/newseed" "$2" || exit 1
+	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
+	echo "done, $2 has the new programs at the next login"; exit 0 ;;
+'') ;;
+*) die "setup, setup undo or setup user NAME" ;;
+esac
+
+[ -f "$K/saner.tgz" -a -f "$K/saner.sum" -a -f "$K/files.sum" ] || die "saner.tgz, saner.sum or files.sum is missing next to setup"
+echo "checking the package"
+[ "`sum < "$K/saner.tgz" | awk '{print $1+0, $2+0}'`" = "`cat "$K/saner.sum"`" ] || die "saner.tgz arrived damaged, copy it again"
+[ -f "$R/etc/dropbear/seed" ] || die "no /etc/dropbear/seed: run the older kit's setup first (it brings the random seed)"
+
+if [ ! "$R" ]; then
+	if mount | grep ' on /opt ' >/dev/null; then echo "/opt is already there"
+	else
+		if [ -d /opt ]; then [ "`ls /opt`" ] && die "/opt exists and has something in it, have a look first"; else mkdir /opt || exit 1; fi
+		if [ ! -f "$F" ]; then
+			echo "making the /opt disk file (500 MB)"
+			[ `df // | awk 'NR==2 {print $(NF-2)+0}'` -gt `expr $SZ + 100000` ] || die "not enough room on the Mac disk"
+			newfsf -s $SZ "//MachTen 4.1.4/OPT_FFS" >/dev/null || die "could not make it"
+		fi
+		mount -t ffs $F /opt || die "could not mount it"
+	fi
+	B=/home/root/before-saner2; keep fstab /etc/fstab
+	fgrep $F /etc/fstab >/dev/null || echo "$F	/opt 			ffs	rw	0 1" >> /etc/fstab
+fi
+
+echo "unpacking (a few minutes on a slow disk)"
+[ -d "$O.new" ] && rm -r "$O.new"
+mkdir -p "$O.new" || exit 1
+gzip -dc < "$K/saner.tgz" | (cd "$O.new" && tar xpf -) || die "unpacking failed"
+# half a program freezes the whole Mac, so look at every one before anything can start it
+echo "checking every program"
+(cd "$O.new/saner" && while read a b f; do echo "$a $b `sum < "$f" | awk '{print $1+0, $2+0}'` $f"; done < "$K/files.sum") | awk '$1 != $3 || $2 != $4 {print "damaged:", $5; e=1} END {exit e}' || die "stopping, nothing changed"
+if [ -d "$O" ]; then [ -d "$O.old" ] && rm -r "$O.old"; mv "$O" "$O.old" || exit 1; fi
+mv "$O.new/saner" "$O" && rmdir "$O.new" || exit 1
+
+[ "$R" ] || home /home/root
+B=$R/home/root/before-saner2
+if [ -f "$R/usr/local/bin/sshd-start" ]; then
+	keep sshd-start "$R/usr/local/bin/sshd-start"
+	sed 's,^/usr/local/bin/dropbear,/opt/saner/sbin/dropbear,' "$B/sshd-start" > "$R/usr/local/bin/sshd-start"
+fi
+[ -d "$O.old" ] && rm -r "$O.old"
+sync; echo "done. Log out and back in, or open a new window. To go back: sh setup undo"

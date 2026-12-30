@@ -292,3 +292,5 @@ const char *gai_strerror(int e) {
 	}
 	return "Unknown error";
 }
+/* 4.4BSD can only tell a process its own group */
+pid_t getpgid(pid_t p) { if (p == 0 || p == getpid()) return getpgrp(); errno = EPERM; return -1; }

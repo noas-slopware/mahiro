@@ -1,0 +1,5 @@
+#!/bin/bash
+f=$1; shift; V=$HOME/.cache/g4-machten/emu/vm3; n=$(stat -c %s "$f"); id=c$(md5sum "$f" | cut -c1-10); S=(ssh -F "$V/sshcfg" -o ControlMaster=auto -o "ControlPath=/tmp/mtcm-%C" -o ControlPersist=300)
+timeout 60 "${S[@]}" mt "cat > /tmp/$id; chmod 755 /tmp/$id" < "$f" 2>/dev/null
+a=; for x; do a+=" '$x'"; done
+timeout 60 "${S[@]}" mt "sh -c 'test \`wc -c < /tmp/$id\` -eq $n || { echo truncated >&2; exit 99; }; cd /tmp; ./$id${a//\'/\"}; r=\$?; rm -f $id; exit \$r'" 2> >(grep -v 'job control\|no access to tty' >&2)

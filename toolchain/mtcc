@@ -16,7 +16,8 @@ FLAGS = ['-nostdinc', '-isystem', REPO + '/compat/include', '-isystem', S + '/us
 	'-mcpu=750', '-fno-short-wchar', '-fsigned-char', '-fpack-struct=2', '-fno-strict-aliasing',
 	'-fzero-init-padding-bits=unions']  # GCC 15 stopped zeroing whole unions, older code counts on it
 CTYPES = ['-U__SIZE_TYPE__', '-D__SIZE_TYPE__=unsigned', '-U__PTRDIFF_TYPE__', '-D__PTRDIFF_TYPE__=int',
-	'-U__WCHAR_TYPE__', '-D__WCHAR_TYPE__=int']
+	'-U__WCHAR_TYPE__', '-D__WCHAR_TYPE__=int', '-U__WCHAR_MAX__', '-D__WCHAR_MAX__=0x7fffffff', '-U__WCHAR_MIN__', '-D__WCHAR_MIN__=(-__WCHAR_MAX__-1)',
+	'-U__WCHAR_WIDTH__', '-D__WCHAR_WIDTH__=32', '-U__SIZEOF_WCHAR_T__', '-D__SIZEOF_WCHAR_T__=4', '-fplugin=' + W + '/tc/wchar.so']  # wchar.cc
 
 def run(a, **k):
 	r = subprocess.run(a, **k)
