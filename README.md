@@ -27,9 +27,9 @@ All three are fixed by `tenon-fixes/fix-otsocketlib`, which patches your own cop
 
 1. **Lost bytes.** `soreceive` takes data off the receive queue without holding off the network side (BSD does that with `splnet`). Data arriving at the wrong moment is dropped. ssh notices, plain ftp and http don't.
 2. **Uploads that stop for good.** If the "data arrived" event comes while the process is inside `OTRcv`, the handler's own `OTRcv` fails, the event is gone and nobody reads again.
-3. **Lost connections.** When several callers wait, the loop that fetches them writes each one over the last, so only the last gets through.
+3. **Lost connections.** When several callers wait, a new socket gets the last one on the list, but the first is the one taken off. So the same caller is accepted again and again, Mac OS says "bad sequence", and the rest hang. The loop that fills the list also wrote them all into one slot. In a test with 100 connections in bursts of 5, Tenon's library lost 64 and the fixed one none.
 
-In the emulator, connections that arrive within the same millisecond still get in one at a time: Mac OS (or the emulated network card) never answers the others, so Tenon's library doesn't even see them. A normal caller tries again by itself after about a second. Dropbear also closes the 6th connection from one address that hasn't logged in yet. That is its normal limit.
+Dropbear closes the 6th connection from one address that hasn't logged in yet. That is its normal limit.
 
 The fix counts from the next start of MachTen.
 
