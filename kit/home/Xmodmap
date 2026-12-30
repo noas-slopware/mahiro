@@ -1,0 +1,2 @@
+! The Mac's Delete key is Backspace, for every X program. The small one above the arrows stays Delete.
+keycode 59 = BackSpace

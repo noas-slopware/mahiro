@@ -9,6 +9,7 @@ Cross-built with GCC 16 for Tenon's 4.4BSD on Mac OS 9. Everything lands in `/op
 | Dropbear: server, `dbclient`, `dropbearkey`, sftp server | 2026.95 |
 | Perl | 5.6.2 |
 | xterm (UTF-8, 256 colours, Korean and Japanese) | 415 |
+| Mosaic-CK (https through curl, certificates checked; PNG and JPEG) | 2.7ck13 |
 | tcsh, dash, less, nano, vim, carl | 6.24.16, 0.5.13.6, 710, 9.4, 9.2.1629, 2.2 |
 
 ## Install, in MachTen, as root
@@ -21,6 +22,12 @@ Copy `dist/` over, then in it:
 	sh setup net undo		put Tenon's own back
 
 It needs the older kit's random seed (`/etc/dropbear/seed`). It makes a 500 MB file next to MachTen (`OPT_FFS`), mounts it on `/opt`, checks every program before anything can run it, and saves each file it changes in `~/before-saner2`. If `/opt` ever fails to mount, login still works with Tenon's programs.
+
+## UTF-8 and X
+- Tenon's libc can do UTF-8, it just came without a locale file. `pkgs/locale` makes one (`en_US`, `ko_KR` and `ja_JP.UTF-8`), and `LC_CTYPE` is set to `en_US.UTF-8`. Tenon's X library gets the same names for its own `en_US.utf`. The files are in `/opt/saner/share`, found through `PATH_LOCALE` and `XLOCALEDIR`. Tenon's programs only use it if they ask for a locale, so its `ls` still shows `?` for Korean names in a window.
+- The Delete key is Backspace in every X program (`etc/Xmodmap`).
+- The arrow keys are arrow keys. Tenon's X uses them as mouse buttons; now that's Option+left (middle) and Option+right (right button).
+- Start X from the console window (Cmd-T). `startX` over ssh hangs the Mac, with or without this kit.
 
 ## What Tenon got wrong in OTSocketLib
 All three are fixed by `tenon-fixes/fix-otsocketlib`, which patches your own copy. Only the change is in here, not Tenon's code.

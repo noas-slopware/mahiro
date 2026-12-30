@@ -1,0 +1,577 @@
+--- a/libwww2/HTTPScurl.c
++++ b/libwww2/HTTPScurl.c
+@@ -5,7 +5,6 @@
+ ** Author: B. Watson <yalhcru@gmail.com>
+ **
+ ** BUGS:
+-** - UTTERLY insecure!
+ ** - POST forms won't work (does Mosaic even support them?)
+ ** - User-agent reads "curl" (fixable)
+ ** - No Referer headers get sent (fixable)
+@@ -47,12 +46,32 @@
+ 
+ #ifdef HAS_CURL
+ 
+-/* N.B. --insecure means *don't* check for valid SSL certs! Do not use
+-   this to log in to your bank!
+-   TODO: --referer --user-agent
+-	TODO: UI user pref for --insecure flag (check certificates)
+-*/
+-#define CURL_CMD "curl --include --insecure --silent --show-error --location %s 2>&1"
++/* curl checks the certificate with its own CA list. It is started directly, without a shell:
++ * the address comes from a web page. */
++#include <unistd.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#ifndef CURL_PATH
++#define CURL_PATH "/opt/saner/bin/curl"
++#endif
++
++PRIVATE FILE *curl_open(WWW_CONST char *addr, pid_t *pid)
++{
++	int p[2];
++	if (pipe(p)) return NULL;
++	*pid = vfork();
++	if (*pid < 0) { close(p[0]); close(p[1]); return NULL; }
++	if (!*pid) {
++		dup2(p[1], 1); dup2(p[1], 2);
++		if (p[0] > 2) close(p[0]);
++		if (p[1] > 2) close(p[1]);
++		execl(CURL_PATH, "curl", "--include", "--silent", "--show-error", "--location", "--compressed",
++			"--max-time", "90", "--proto", "=https,http", "--globoff", "--user-agent", "NCSA_Mosaic/2.7ck13 (X11; MachTen)", "--url", addr, (char *)0);
++		_exit(127);
++	}
++	close(p[1]);
++	return fdopen(p[0], "r");
++}
+ 
+ #define BUFFER_SIZE 4096
+ 
+@@ -63,11 +82,18 @@
+ 	HTFormat format_in;
+ 	HTStream *target;
+ 
+-	content_type[0] = '\0';
++	content_type[0] = '\0'; target = NULL;
+ 	/* parse the HTTP headers. all we actually need is Content-type.
+ 		In case of a redirect, curl will give us multiple sets of headers
+ 		(one per redirect). We only want to pay attention to the last set. */
+ 	while( (fgets(buf, BUFFER_SIZE, f)) ) {
++		if(strncmp(buf, "curl: (", 7) == 0) {
++			strcpy(content_type, "text/plain");
++			target = HTStreamStack(HTAtom_for(content_type), format_out, 0, sink, anchor);
++			if(!target) return HT_NOT_LOADED;
++			PUTS("Could not get this page.\n\n"); PUTS(buf);
++			break;
++		}
+ 		if(strlen(buf) < 3) {
+ 			/* got \r\n */
+ 			if(!redirect) break;
+@@ -83,7 +109,7 @@
+ 		if(strncasecmp(buf, "Content-Type: ", 14) == 0) {
+ 			p = buf + 14;
+ 			q = content_type;
+-			while(*p && *p != '\r' && *p != '\n' && *p != ';' && *p != ' ' && *p != '+') {
++			while(q < content_type + sizeof(content_type) - 1 && *p && *p != '\r' && *p != '\n' && *p != ';' && *p != ' ' && *p != '+') {
+ 				*q = *p;
+ 				p++;
+ 				q++;
+@@ -92,21 +118,19 @@
+ 		}
+ 	}
+ 
++	if(target) goto body;
+ 	if(!content_type[0]) {
+ 		/* no content-type, assume HTML */
+-		fprintf(stderr, "%s:%d: no Content-Type, assuming text/html\n", __FILE__, __LINE__);
+ 		strcpy(content_type, "text/html");
+-	} else {
+-		fprintf(stderr, "%s:%d: content_type == \"%s\"\n", __FILE__, __LINE__, content_type);
+ 	}
+ 
+ 	format_in = HTAtom_for(content_type);
+ 	target = HTStreamStack(format_in, format_out, 0, sink, anchor);
+ 	if(!target) { /* TODO: error msg */
+-		fprintf(stderr, "%s:%d: target is NULL\n", __FILE__, __LINE__);
+ 		return HT_NOT_LOADED;
+ 	}
+ 
++body:
+ 	/* all that's left is the actual content */
+ 	while( (len = fread(buf, 1, BUFFER_SIZE, f)) > 0) {
+ 		PUTBLOCK(buf, len);
+@@ -114,7 +138,6 @@
+ 	}
+ 
+ 	/* TODO: if(!total) ...let the user know */
+-	fprintf(stderr, "%s:%d: read %d bytes\n", __FILE__, __LINE__, total);
+ 
+ 	FREE_TARGET;
+ 	return HT_LOADED;
+@@ -127,23 +150,14 @@
+    HTStream *,    sink
+ )
+ {
+-	char cmd[BUFFER_SIZE];
+-	int result = HT_LOADED;
++	int result = HT_NOT_LOADED;
++	pid_t pid;
+ 	FILE *childf;
+ 
+-	// HTStructured *target = HTML_new(anchor, format_out, sink);
+-
+-	/* TODO: length check! Can we just use snprintf() here? */
+-	sprintf(cmd, CURL_CMD, addr);
+-	fprintf(stderr, "%s:%d: got here, cmd: %s\n", __FILE__, __LINE__, cmd);
+-
+-	if( (childf = popen(cmd, "r")) ) {
++	if( (childf = curl_open(addr, &pid)) ) {
+ 		result = curl_to_target(childf, format_out, sink, anchor);
+-		pclose(childf);
+-		/* TODO: check return status of curl */
+-	} else {
+-		// curl_failed(target);
+-		result = HT_NOT_LOADED;
++		fclose(childf);
++		waitpid(pid, 0, 0);
+ 	}
+ 	return result;
+ }
+--- a/libwww2/Makefile
++++ b/libwww2/Makefile
+@@ -7,13 +7,13 @@
+   HTMIME.c HTML.c HTMLDTD.c HTMLGen.c HTNews.c HTParse.c HTPlain.c \
+   HTMosaicHTML.c HTString.c HTTCP.c HTTP.c HTTelnet.c HTWSRC.c HTWriter.c \
+   SGML.c HTWAIS.c HTIcon.c HTCompressed.c HTAAUtil.c HTAssoc.c HTUU.c \
+-  HTAABrow.c HTMailto.c
++  HTAABrow.c HTMailto.c HTTPScurl.c
+ 
+ OBJS = $(CFILES:.c=.o)
+ 
+ $(LIBTARGET): $(OBJS)
+ 	-rm -f $(LIBTARGET)
+-	ar rv $(LIBTARGET) $(OBJS)
++	$(AR) rv $(LIBTARGET) $(OBJS)
+ 	$(RANLIB) $(LIBTARGET)
+ 
+ $(OBJS): HTUtils.h
+--- a/src/readPNG.c
++++ b/src/readPNG.c
+@@ -77,340 +77,87 @@
+ #include "mosaic.h"
+ #include "readPNG.h"
+ 
++#include <png.h>
+ #include <setjmp.h>
++#include <stdlib.h>
++#include <string.h>
+ 
+-#define MAX(x,y)  (((x) > (y)) ? (x) : (y))
+-
+-#ifndef DISABLE_TRACE
+-extern int srcTrace;
+-#endif
+-
++/* For libpng 1.6: everything is read as 8-bit RGB over the page's grey, then turned into at most 256 colours:
++ * the image's own ones if there are that few, otherwise a 6x6x6 cube with ordered dithering. */
+ unsigned char *
+-ReadPNG(FILE *infile,int *width, int *height, XColor *colrs)
++ReadPNG(FILE *infile, int *width, int *height, XColor *colrs)
+ {
+-
+-    unsigned char *pixmap;
+-    unsigned char *p;
+-    png_byte *q;
+-
+-    png_struct *png_ptr;
+-    png_info *info_ptr;
+-
+-    double screen_gamma;
+-
+-    png_byte *png_pixels=NULL, **row_pointers=NULL;
+-    int i, j;
+-
+-    unsigned int packets;
+-
+-    png_color std_color_cube[216];
+-
+-    
+-        /* first check to see if its a valid PNG file. If not, return. */
+-        /* we assume that infile is a valid filepointer */
+-    {
+-        int ret;
+-        png_byte buf[8];
+-        
+-        ret = fread(buf, 1, 8, infile);
+-        
+-        if(ret != 8)
+-            return 0;
+-        
+-        ret = png_check_sig(buf, 8);
+-        
+-        if(!ret)
+-            return(0);
+-    }
+-
+-        /* OK, it is a valid PNG file, so let's rewind it, and start 
+-           decoding it */
+-    rewind(infile);
+-
+-        /* allocate the structures */
+-    png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+-    if(!png_ptr)
+-        return 0;
+-
+-    info_ptr = (png_info *)malloc(sizeof(png_info));
+-    if(!info_ptr) {
+-        png_destroy_read_struct(&png_ptr, NULL, NULL);
+-        return 0;
+-    }
+-
+-        /* Establish the setjmp return context for png_error to use. */
+-    if (setjmp(png_ptr->jmpbuf)) {
+-        
+-#ifndef DISABLE_TRACE
+-        if (srcTrace) {
+-            fprintf(stderr, "\n!!!libpng read error!!!\n");
+-        }
+-#endif
+-
+-	png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+-
+-        if(png_pixels != NULL)
+-            free((char *)png_pixels);
+-        if(row_pointers != NULL)
+-            free((png_byte **)row_pointers);
+-	png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+-        
+-        return 0;
+-    }
+-
+-        /* initialize the structure */
+-    png_info_init(info_ptr);
+-    
+-        /* set up the input control */
+-    png_init_io(png_ptr, infile);
+-    
+-        /* read the file information */
+-    png_read_info(png_ptr, info_ptr);
+-    
+-        /* setup other stuff using the fields of png_info. */
+-    
+-    *width = (int)png_ptr->width;
+-    *height = (int)png_ptr->height;
+-
+-#ifndef DISABLE_TRACE
+-    if (srcTrace) {
+-        fprintf(stderr,"\n\nBEFORE\nheight = %d\n", (int)png_ptr->width);
+-        fprintf(stderr,"width = %d\n", (int)png_ptr->height);
+-        fprintf(stderr,"bit depth = %d\n", info_ptr->bit_depth);
+-        fprintf(stderr,"color type = %d\n", info_ptr->color_type);
+-        fprintf(stderr,"compression type = %d\n", info_ptr->compression_type);
+-        fprintf(stderr,"filter type = %d\n", info_ptr->filter_type);
+-        fprintf(stderr,"interlace type = %d\n", info_ptr->interlace_type);
+-        fprintf(stderr,"num colors = %d\n",info_ptr->num_palette);
+-        fprintf(stderr,"rowbytes = %d\n", info_ptr->rowbytes);
+-    }
+-#endif
+-
+-
+-#if 0
+-        /* This handles alpha and transparency by replacing it with 
+-           a background value. */
+-        /* its #if'ed out for now cause I don't have anything to 
+-           test it with */
+-    {
+-        png_color_16 my_background;
+-	
+-        if (info_ptr->valid & PNG_INFO_bKGD)
+-            png_set_background(png_ptr, &(info_ptr->background),
+-                               PNG_GAMMA_FILE, 1, 1.0);
+-        else
+-            png_set_background(png_ptr, &my_background,
+-                               PNG_GAMMA_SCREEN, 0, 1.0);
+-    }
+-#endif
+-
+-        /* strip pixels in 16-bit images down to 8 bits */
+-    if (info_ptr->bit_depth == 16)
+-        png_set_strip_16(png_ptr);
+-
+-
+-        /* If it is a color image then check if it has a palette. If not
+-           then dither the image to 256 colors, and make up a palette */
+-    if (info_ptr->color_type==PNG_COLOR_TYPE_RGB ||
+-        info_ptr->color_type==PNG_COLOR_TYPE_RGB_ALPHA) {
+-
+-        if(! (info_ptr->valid & PNG_INFO_PLTE)) {
+-
+-#ifndef DISABLE_TRACE
+-            if (srcTrace) {
+-                fprintf(stderr,"dithering (RGB->palette)...\n");
+-            }
+-#endif
+-                /* if there is is no valid palette, then we need to make
+-                   one up */
+-            for(i=0;i<216;i++) {
+-                    /* 255.0/5 = 51 */
+-                std_color_cube[i].red=(i%6)*51;
+-                std_color_cube[i].green=((i/6)%6)*51;
+-                std_color_cube[i].blue=(i/36)*51;
+-            }
+-
+-                /* this should probably be dithering to 
+-                   Rdata.colors_per_inlined_image colors */
+-            png_set_dither(png_ptr, std_color_cube, 
+-                           216, 
+-                           216, NULL, 1);
+-            
+-        } else {
+-#ifndef DISABLE_TRACE
+-            if (srcTrace) {
+-                fprintf(stderr,"dithering (RGB->file supplied palette)...\n");
+-            }
+-#endif
+- 
+-            png_set_dither(png_ptr, info_ptr->palette, 
+-                           info_ptr->num_palette,
+-                           get_pref_int(eCOLORS_PER_INLINED_IMAGE), 
+-                           info_ptr->hist, 1);
+-            
+-        }
+-    }
+-
+-        /* PNG files pack pixels of bit depths 1, 2, and 4 into bytes as
+-           small as they can. This expands pixels to 1 pixel per byte, and
+-           if a transparency value is supplied, an alpha channel is
+-           built.*/
+-    if (info_ptr->bit_depth < 8)
+-        png_set_packing(png_ptr);
+-
+-
+-        /* have libpng handle the gamma conversion */
+-
+-    if (get_pref_boolean(eUSE_SCREEN_GAMMA)) { /*SWP*/
+-        if (info_ptr->bit_depth != 16) {  /* temporary .. glennrp */
+-            screen_gamma=(double)(get_pref_float(eSCREEN_GAMMA));
+-            
+-#ifndef DISABLE_TRACE
+-            if (srcTrace) {
+-                fprintf(stderr,"screen gamma=%f\n",screen_gamma);
+-            }
+-#endif
+-            if (info_ptr->valid & PNG_INFO_gAMA) {
+-#ifndef DISABLE_TRACE
+-                if (srcTrace) {
+-                    printf("setting gamma=%f\n",info_ptr->gamma);
+-                }
+-#endif
+-                png_set_gamma(png_ptr, screen_gamma, (double)info_ptr->gamma);
+-            }
+-            else {
+-#ifndef DISABLE_TRACE
+-                if (srcTrace) {
+-                    fprintf(stderr,"setting gamma=%f\n",0.45);
+-                }
+-#endif
+-                png_set_gamma(png_ptr, screen_gamma, (double)0.45);
+-            }
+-        }
+-    }
+-    
+-    if (info_ptr->interlace_type)
+-        png_set_interlace_handling(png_ptr);
+-
+-    png_read_update_info(png_ptr, info_ptr);
+-    
+-#ifndef DISABLE_TRACE
+-    if (srcTrace) {
+-        fprintf(stderr,"\n\nAFTER\nheight = %d\n", (int)png_ptr->width);
+-        fprintf(stderr,"width = %d\n", (int)png_ptr->height);
+-        fprintf(stderr,"bit depth = %d\n", info_ptr->bit_depth);
+-        fprintf(stderr,"color type = %d\n", info_ptr->color_type);
+-        fprintf(stderr,"compression type = %d\n", info_ptr->compression_type);
+-        fprintf(stderr,"filter type = %d\n", info_ptr->filter_type);
+-        fprintf(stderr,"interlace type = %d\n", info_ptr->interlace_type);
+-        fprintf(stderr,"num colors = %d\n",info_ptr->num_palette);
+-        fprintf(stderr,"rowbytes = %d\n", info_ptr->rowbytes);
+-    }
+-#endif
+-
+-        /* allocate the pixel grid which we will need to send to 
+-           png_read_image(). */
+-    png_pixels = (png_byte *)malloc(info_ptr->rowbytes * 
+-                                    (*height) * sizeof(png_byte));
+-    
+-
+-    row_pointers = (png_byte **) malloc((*height) * sizeof(png_byte *));
+-    for (i=0; i < *height; i++)
+-        row_pointers[i]=png_pixels+(info_ptr->rowbytes*i);
+-
+-    
+-        /* FINALLY - read the darn thing. */
+-    png_read_image(png_ptr, row_pointers);
+-    
+-    
+-        /* now that we have the (transformed to 8-bit RGB) image, we have
+-           to copy the resulting palette to our colormap. */
+-    if (info_ptr->color_type & PNG_COLOR_MASK_COLOR) {
+-        if (info_ptr->valid & PNG_INFO_PLTE) {
+-            
+-            for (i=0; i < info_ptr->num_palette; i++) {
+-                colrs[i].red = info_ptr->palette[i].red << 8;
+-                colrs[i].green = info_ptr->palette[i].green << 8;
+-                colrs[i].blue = info_ptr->palette[i].blue << 8;
+-                colrs[i].pixel = i;
+-                colrs[i].flags = DoRed|DoGreen|DoBlue;
+-            }
+-            
+-        }
+-        else {
+-            for (i=0; i < 216; i++) {
+-                colrs[i].red = std_color_cube[i].red << 8;
+-                colrs[i].green = std_color_cube[i].green << 8;
+-                colrs[i].blue = std_color_cube[i].blue << 8;
+-                colrs[i].pixel = i;
+-                colrs[i].flags = DoRed|DoGreen|DoBlue;
+-            }	    
+-        }
+-    } else {
+-            /* grayscale image */
+-        
+-        for(i=0; i < 256; i++ ) {
+-            colrs[i].red = i << 8;
+-            colrs[i].green = i << 8; 	    
+-            colrs[i].blue = i << 8;
+-            colrs[i].pixel = i;
+-            colrs[i].flags = DoRed|DoGreen|DoBlue;    
+-        }
+-    }
+-    
+-        /* Now copy the pixel data from png_pixels to pixmap */
+- 
+-    pixmap = (png_byte *)malloc((*width) * (*height) * sizeof(png_byte));
+-    
+-    p = pixmap; q = png_pixels;
+-
+-        /* if there is an alpha channel, we have to get rid of it in the
+-           pixmap, since I don't do anything with it yet */
+-    if (info_ptr->color_type & PNG_COLOR_MASK_ALPHA) {
+-
+-#ifndef DISABLE_TRACE
+-        if (srcTrace) {
+-            fprintf(stderr,"Getting rid of alpha channel\n");
+-        }
+-#endif
+-        for(i=0; i<*height; i++) {
+-            q = row_pointers[i];
+-            for(j=0; j<*width; j++) {
+-                *p++ = *q++; /*palette index*/
+-                q++; /* skip the alpha pixel */
+-            }
+-        }
+-        
+-        free((char *)png_pixels);
+-    }
+-    else {
+-        
+-#ifndef DISABLE_TRACE
+-        if (srcTrace) {
+-            fprintf(stderr,"No alpha channel\n");
+-        }
+-#endif
+-        
+-        for(i=0; i<*height; i++) {
+-            q = row_pointers[i];
+-            for(j=0; j<*width; j++) {
+-                *p++ = *q++; /*palette index*/
+-            }
+-        }
+-        
+-        free((char *)png_pixels);
+-        
+-    }
+-
+-    free((png_byte **)row_pointers);
+-    
+-        /* clean up after the read, and free any memory allocated */
+-
+-        /* free the structure */
+-        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+-
+-    return pixmap;
++	static const unsigned char bayer[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
++	png_struct *png = NULL;
++	png_info *info = NULL;
++	png_color_16 grey, *bg;
++	png_byte *volatile rgb = NULL, sig[8];
++	png_byte **volatile rows = NULL;
++	unsigned char *volatile pix = NULL;
++	unsigned char *p, *q;
++	png_uint_32 w, h, x, y, key[256], k;
++	unsigned short slot[1024];
++	int depth, type, n = 0, i, few = 1;
++
++	if (fread(sig, 1, 8, infile) != 8 || png_sig_cmp(sig, 0, 8)) return 0;
++	if (!(png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL))) return 0;
++	if (!(info = png_create_info_struct(png))) { png_destroy_read_struct(&png, NULL, NULL); return 0; }
++	if (setjmp(png_jmpbuf(png))) goto bad;
++	png_init_io(png, infile);
++	png_set_sig_bytes(png, 8);
++	png_read_info(png, info);
++	png_get_IHDR(png, info, &w, &h, &depth, &type, NULL, NULL, NULL);
++	if (!w || !h || w > 8192 || h > 32768 || w > 32000000 / h) goto bad;
++
++	png_set_expand(png);
++	if (depth == 16) png_set_strip_16(png);
++	if (!(type & PNG_COLOR_MASK_COLOR)) png_set_gray_to_rgb(png);
++	memset(&grey, 0, sizeof grey);
++	grey.red = grey.green = grey.blue = grey.gray = depth == 16 ? 0xbfbf : 0xbf;
++	if ((type & PNG_COLOR_MASK_ALPHA) || png_get_valid(png, info, PNG_INFO_tRNS))
++		png_set_background(png, &grey, PNG_BACKGROUND_GAMMA_SCREEN, 0, 1.0);
++	png_set_interlace_handling(png);
++	png_read_update_info(png, info);
++	if (png_get_rowbytes(png, info) != w * 3) goto bad;
++
++	rgb = (png_byte *)malloc(w * h * 3); rows = (png_byte **)malloc(h * sizeof *rows); pix = (unsigned char *)malloc(w * h);
++	if (!rgb || !rows || !pix) goto bad;
++	for (y = 0; y < h; y++) rows[y] = rgb + y * w * 3;
++	png_read_image(png, (png_byte **)rows);
++
++	/* its own colours, looked up in a small hash table */
++	memset(slot, 0xff, sizeof slot);
++	for (q = rgb, p = pix, x = w * h; x && few; x--, q += 3) {
++		k = (png_uint_32)q[0] << 16 | q[1] << 8 | q[2];
++		for (i = (k ^ k >> 7 ^ k >> 14) & 1023; slot[i] != 0xffff && key[slot[i]] != k; i = (i + 1) & 1023) ;
++		if (slot[i] == 0xffff) {
++			if (n == 256) { few = 0; break; }
++			key[n] = k; slot[i] = n++;
++		}
++		*p++ = slot[i];
++	}
++	if (!few) {
++		n = 216;
++		for (i = 0; i < n; i++) key[i] = (png_uint_32)(i / 36 * 51) << 16 | (i / 6 % 6 * 51) << 8 | i % 6 * 51;
++		for (y = 0, p = pix; y < h; y++)
++			for (x = 0, q = rows[y]; x < w; x++, q += 3) {
++				int d = bayer[y & 3][x & 3] * 51 / 16 + 1;
++				*p++ = (q[0] + d) / 52 * 36 + (q[1] + d) / 52 * 6 + (q[2] + d) / 52;
++			}
++	}
++	for (i = 0; i < n; i++) {
++		colrs[i].red = (key[i] >> 16 & 255) * 257; colrs[i].green = (key[i] >> 8 & 255) * 257; colrs[i].blue = (key[i] & 255) * 257;
++		colrs[i].pixel = i; colrs[i].flags = DoRed|DoGreen|DoBlue;
++	}
++	*width = w; *height = h;
++	png_destroy_read_struct(&png, &info, NULL); free(rgb); free(rows);
++	return pix;
++bad:
++	png_destroy_read_struct(&png, &info, NULL);
++	if (rgb) free(rgb);
++	if (rows) free((void *)rows);
++	if (pix) free(pix);
++	return 0;
+ }
+ 
+-
+ #endif

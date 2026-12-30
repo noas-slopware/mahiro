@@ -23,8 +23,8 @@
 *VT100*color13:	#be4bdb
 *VT100*color14:	#1098ad
 *VT100*color15:	#ced4da
-*VT100*utf8:	2
-*VT100*utf8Fonts:	never
+*VT100*utf8:	always
+*VT100*utf8Fonts:	false
 *VT100*utf8Title:	true
 *VT100*font:	-misc-fixed-medium-r-normal--18-120-100-100-c-90-iso10646-1
 *VT100*boldFont:	-misc-fixed-bold-r-normal--18-120-100-100-c-90-iso10646-1

@@ -19,3 +19,9 @@ s/^\(\*Wharf xload .*\)-hl black -bg "#8e8a9e"/\1-hl "#868e96" -fg "#d6336c" -bg
 # not installed: Emacs, the games
 /^\*Wharf emacs/s/^/#/
 /^	*  *Exec   "GNU Emacs"/s/^/#/
+# the dock on the right
+/^\*WharfColumns/i\
+*WharfTextureType 1\
+*WharfTextureColor #ffffff #dee2e6\
+*WharfMaxColors 32\
+*WharfBgColor #f1f3f5
