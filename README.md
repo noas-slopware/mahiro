@@ -1,6 +1,6 @@
 # machten
 
-New programs for Power MachTen 4.1.4, Tenon's 4.4BSD that runs inside Mac OS 9 on a PowerPC Mac. bash 5.3, Python 3.15, GCC 16 that runs on the Mac itself, git over https, the GNU tools, Tcl/Tk, OpenSSL, a UTF-8 terminal, and `mihari`, a package manager for all of it. Only the kernel is still Tenon's.
+New programs for Power MachTen 4.1.4, Tenon's 4.4BSD that runs inside Mac OS 9 on a PowerPC Mac. bash 5.3, Python 3.15, GCC 16 that runs on the Mac itself, git over https, the GNU tools, Tcl/Tk, OpenSSL, a UTF-8 terminal, and `mihari`, a package manager for all of it. The kernel, the C library and the X server are still Tenon's.
 
 It picks up where [Floodgap's MachTen pages](http://www.floodgap.com/retrotech/machten/base.html) stop ("you are stuck with gcc 2.8.1").
 
@@ -45,7 +45,49 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 Packages come from this repository's [release](https://github.com/noas-slopware/machten/releases/tag/packages) over https. Checksums are checked before anything changes, every file is written under a new name and read back before it takes its place, and what a package replaced comes back when you remove the package. Named after Mihari Oyama from *Onimai*, who also tests things on others without asking.
 
 ## What there is
-@TABLE@
+| | version | | |
+|---|---|---|---|
+| `base` | 2026.12-1 |  | Settings, UTF-8 locales, CA certificates, network fix |
+| `bash` | 5.3.20 |  | GNU shell |
+| `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
+| `bzip2` | 1.0.8 |  | bzip2 |
+| `carl` | 2.2 |  | Tiny TLS downloader from Crypto Ancienne (doesn't check certificates) |
+| `coreutils` | 9.13 |  | GNU ls, cat, date, sort... (cp, mv, install as gcp, gmv, ginstall) |
+| `curl` | 8.24.0 |  | Downloads, checks certificates |
+| `dash` | 0.5.13.6 |  | Small, quick POSIX shell |
+| `diffutils` | 3.12 |  | diff, cmp, sdiff, diff3 |
+| `dropbear` | 2026.95 |  | ssh server and client, scp and sftp server |
+| `findutils` | 4.11.0 |  | find, xargs, locate |
+| `gawk` | 5.4.2 |  | GNU awk |
+| `gcc` | 16.1.0 |  | C and C++ compiler that runs on the Mac (C23, C++26) |
+| `git` | 2.56.1 |  | Version control, over ssh and https |
+| `grep` | 3.12 |  | GNU grep |
+| `gzip` | 1.15 |  | GNU gzip |
+| `httpi` | 1.7.2 |  | Small web server in Perl, set up with its own configure script |
+| `hyfetch` | 1.99.0 |  | System info in pride colours, knows MachTen |
+| `infozip` | 6.0 |  | zip 3.0 and unzip 6.0, with Debian's fixes |
+| `less` | 710 |  | Pager |
+| `libs` | 2026.12 |  | libpng 1.6.50, jpeg 9f and mbedTLS 3.6.8, to build against |
+| `lynx` | 2.9.3 |  | Web browser for the terminal |
+| `make` | 4.4.1 | `/usr` | GNU make |
+| `mihari` | 1.0-1 |  | This package manager |
+| `mosaic` | 2.7ck13 |  | NCSA Mosaic with https, PNG and JPEG (X) |
+| `nano` | 9.4 |  | Small editor |
+| `ncurses` | 6.6 |  | Terminal descriptions, tput, tic, and the library |
+| `openssl` | 3.5.10 | `/usr` | TLS and crypto: the openssl program and libraries |
+| `patch` | 2.8 |  | GNU patch |
+| `perl` | 5.6.2 | `/usr` | Perl |
+| `python` | 3.15.3 |  | Python, no threads |
+| `sed` | 4.10 |  | GNU sed |
+| `tar` | 1.35 |  | GNU tar, called gtar (drops Mac resource forks) |
+| `tcltk` | 8.6.19 |  | Tcl and Tk (tclsh, wish) |
+| `tcsh` | 6.24.16 |  | The C shell, with history and completion |
+| `vim` | 9.2.1629 |  | Vi improved |
+| `xterm` | 415 |  | Terminal for X: UTF-8, 256 colours, Korean and Japanese |
+| `xz` | 5.8.5 |  | xz and lzma |
+| `zlib` | 1.4 | `/usr` | Compression library |
+
+The ones marked `/usr` replace Tenon's own, the rest go to `/usr/local`.
 
 And what there isn't:
 
@@ -103,4 +145,4 @@ Everything is cross-built on Linux. You need gcc, make, bison, flex, texinfo, rs
 
 Limits of the compiler: no structs by value between Tenon's libraries and GCC 16 code unless their size is a multiple of 4.
 
-Each program keeps its own licence. The sources are the unchanged upstream releases listed with checksums in `pkgs/sources.txt`, plus the patches in here. Nothing of Tenon's is included.
+What was written for this repository is under the GPL, version 3 or later ([LICENSE](LICENSE)). `compat/musl` is MIT ([COPYRIGHT](compat/musl/COPYRIGHT)). Patches and the programs themselves keep the licence of their project. The sources are the unchanged upstream releases listed with checksums in `pkgs/sources.txt`, plus the patches in here. Nothing of Tenon's is included.
