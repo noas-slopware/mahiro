@@ -1,3 +1,92 @@
+--- a/binutils/bfd/coff-rs6000.c
++++ b/binutils/bfd/coff-rs6000.c
+@@ -29,6 +29,7 @@
+ #include "coff/internal.h"
+ #include "coff/xcoff.h"
+ #include "coff/rs6000.h"
++#include "aout/ar.h"
+ #include "libcoff.h"
+ #include "libxcoff.h"
+ 
+@@ -1373,11 +1374,8 @@
+   carsym *arsym;
+   bfd_byte *p;
+ 
+-  if (x_artdata (abfd) == NULL)
+-    {
+-      abfd->has_armap = false;
+-      return true;
+-    }
++  if (x_artdata (abfd) == NULL)  /* a "!<arch>" one */
++    return bfd_slurp_armap (abfd);
+ 
+   if (! xcoff_big_format_p (abfd))
+     {
+@@ -1537,6 +1535,10 @@
+       return NULL;
+     }
+ 
++  /* MachTen has XCOFF objects in BSD archives.  */
++  if (strncmp (magic, ARMAG, SARMAG) == 0)
++    return bfd_seek (abfd, 0, SEEK_SET) == 0 ? bfd_generic_archive_p (abfd) : NULL;
++
+   if (strncmp (magic, XCOFFARMAG, SXCOFFARMAG) != 0
+       && strncmp (magic, XCOFFARMAGBIG, SXCOFFARMAG) != 0)
+     {
+@@ -1699,6 +1701,14 @@
+   return true;
+ }
+ 
++static bool
++_bfd_xcoff_slurp_extended_name_table (bfd *abfd)
++{
++  return (x_artdata (abfd) == NULL
++	  ? _bfd_slurp_extended_name_table (abfd)
++	  : _bfd_noarchive_slurp_extended_name_table (abfd));
++}
++
+ /* Read the archive header in an XCOFF archive.  */
+ 
+ void *
+@@ -1709,6 +1719,9 @@
+   bfd_size_type amt;
+   ufile_ptr start = abfd->where;
+ 
++  if (x_artdata (abfd) == NULL)
++    return _bfd_generic_read_ar_hdr (abfd);
++
+   if (! xcoff_big_format_p (abfd))
+     {
+       struct xcoff_ar_hdr hdr;
+@@ -1792,6 +1805,8 @@
+ 
+   if (x_artdata (archive) == NULL)
+     {
++      if (archive->direction != write_direction)
++	return bfd_generic_openr_next_archived_file (archive, last_file);
+       bfd_set_error (bfd_error_invalid_operation);
+       return NULL;
+     }
+@@ -1876,6 +1891,10 @@
+       return -1;
+     }
+ 
++  if (abfd->my_archive != NULL && x_artdata (abfd->my_archive) == NULL
++      && abfd->my_archive->direction != write_direction)
++    return bfd_generic_stat_arch_elt (abfd, s);
++
+   if (! xcoff_big_format_p (abfd->my_archive))
+     {
+       struct xcoff_ar_hdr *hdrp = arch_xhdr (abfd);
+@@ -4505,8 +4524,6 @@
+    _bfd_generic_bfd_print_private_bfd_data
+ 
+ /* For archive entry points.  */
+-#define _bfd_xcoff_slurp_extended_name_table \
+-   _bfd_noarchive_slurp_extended_name_table
+ #define _bfd_xcoff_construct_extended_name_table \
+    _bfd_noarchive_construct_extended_name_table
+ #define _bfd_xcoff_truncate_arname bfd_dont_truncate_arname
 --- a/binutils/bfd/config.bfd
 +++ b/binutils/bfd/config.bfd
 @@ -1183,7 +1183,7 @@

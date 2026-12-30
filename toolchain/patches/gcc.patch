@@ -52,7 +52,7 @@
  #endif
 --- a/gcc/gcc/config/rs6000/machten.h
 +++ b/gcc/gcc/config/rs6000/machten.h
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,117 @@
 +/* Power MachTen 4.1.4: 4.4BSD in a Mac OS application. XCOFF objects, PEF programs.
 +   Goes after xcoff.h and macos.h.  */
 +
@@ -126,6 +126,7 @@
 +    { GPLUSPLUS_BACKWARD_INCLUDE_DIR, "G++", 1, 1, GPLUSPLUS_INCLUDE_DIR_ADD_SYSROOT, 0 }, \
 +    { TOOL_INCLUDE_DIR, "BINUTILS", 0, 1, 0, 0 },			\
 +    { GCC_INCLUDE_DIR, "GCC", 0, 0, 0, 0 },				\
++    { "/usr/local/include", 0, 0, 1, 1, 0 },				\
 +    { "/usr/macppc/include", 0, 0, 1, 1, 0 },				\
 +    { "/usr/include", 0, 0, 1, 1, 0 },					\
 +    { "/usr/X11R6/include", 0, 0, 1, 1, 0 },				\
@@ -409,4 +410,3 @@
      GLIBCXX_CHECK_LINKER_FEATURES
      GLIBCXX_CHECK_MATH_SUPPORT
      GLIBCXX_CHECK_STDLIB_SUPPORT
-Only in ../pristine/gcc: newlib
