@@ -47,7 +47,7 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 ## What there is
 | | version | | |
 |---|---|---|---|
-| `base` | 2026.12-2 |  | Settings, UTF-8 locales, CA certificates, network fix |
+| `base` | 2026.12-3 |  | Settings, UTF-8 locales, CA certificates, network fix |
 | `bash` | 5.3.20 |  | GNU shell |
 | `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
 | `bison` | 3.8.2 |  | Makes parsers |

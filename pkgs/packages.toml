@@ -2,7 +2,7 @@
 # What goes into which package, for pkgs/mkrepo.py. The first package whose pattern fits a file gets it (* crosses /).
 # Raise the number after the dash when a package changes and its version doesn't.
 [base]
-version = "2026.12-2"
+version = "2026.12-3"
 about = "Settings, UTF-8 locales, CA certificates, network fix"
 home = "https://github.com/noas-slopware/machten"
 stays = true
@@ -97,14 +97,14 @@ home = "https://www.nethack.org"
 needs = ["dash"]
 files = ["bin/nethack", "lib/nethack/*", "man/man6/nethack*"]
 [python]
-version = "3.15.3-1"
+version = "3.15.3-2"
 about = "Python with sqlite3, no threads"
 home = "https://www.python.org"
 needs = ["base"]
 stays = true
 files = ["bin/python*", "lib/python3.15/*", "man/man1/python*"]
 [gcc]
-version = "16.1.0-1"
+version = "16.1.0-2"
 about = "C and C++ compiler that runs on the Mac (C23, C++26)"
 home = "https://gcc.gnu.org"
 needs = ["binutils"]
@@ -122,13 +122,13 @@ home = "https://www.openssl.org"
 needs = ["base"]
 files = ["bin/openssl", "bin/c_rehash", "include/openssl/*", "lib/libssl*", "lib/libcrypto*", "etc/ssl/*"]
 [git]
-version = "2.56.1-1"
+version = "2.56.1-2"
 about = "Version control, over ssh and https"
 home = "https://git-scm.com"
 needs = ["base", "dash", "dropbear"]
 files = ["bin/git*", "bin/scalar", "libexec/git-core/*", "share/git-core/*", "share/gitweb/*", "etc/gitconfig", "man/man*/git*", "man/man*/scalar*", "share/perl5/*"]
 [curl]
-version = "8.24.0-1"
+version = "8.24.0-2"
 about = "Downloads, checks certificates"
 home = "https://curl.se"
 needs = ["dash", "base"]
@@ -157,19 +157,19 @@ home = "https://httpi.floodgap.com"
 needs = ["perl"]
 files = ["share/httpi/*"]
 [dropbear]
-version = "2026.95-1"
+version = "2026.95-2"
 about = "ssh server and client, scp and sftp server"
 home = "https://matt.ucc.asn.au/dropbear/dropbear.html"
 needs = ["base"]
 files = ["bin/dbclient", "bin/ssh", "bin/dropbear*", "bin/scp", "sbin/dropbear", "libexec/sftp-server", "man/man*/db*", "man/man*/dropbear*", "man/man*/sftp*", "man/man*/scp*"]
 [perl]
 system = true
-version = "5.6.2-1"
+version = "5.6.2-2"
 about = "Perl"
 home = "https://www.perl.org"
 files = ["lib/perl5/*", "bin/perl*", "bin/a2p", "bin/c2ph", "bin/dprofpp", "bin/find2perl", "bin/h2ph", "bin/h2xs", "bin/pl2pm", "bin/pod*", "bin/pstruct", "bin/s2p", "bin/psed", "bin/splain", "man/man3/*::*", "man/man3/[A-Za-y]*", "man/man1/perl*", "man/man1/pod*", "man/man1/a2p*", "man/man1/c2ph*", "man/man1/dprofpp*", "man/man1/find2perl*", "man/man1/h2*", "man/man1/pl2pm*", "man/man1/pstruct*", "man/man1/s2p*", "man/man1/splain*"]
 [tcltk]
-version = "8.6.19-1"
+version = "8.6.19-2"
 about = "Tcl and Tk (tclsh, wish)"
 home = "https://www.tcl-lang.org"
 files = ["bin/tclsh*", "bin/wish*", "lib/tcl*", "lib/tk*", "lib/libtcl*", "lib/libtk*", "include/tcl*", "include/tk*", "man/man1/tclsh*", "man/man1/wish*"]
@@ -180,13 +180,13 @@ home = "https://invisible-island.net/xterm/"
 needs = ["dash", "base"]
 files = ["bin/xterm", "bin/uxterm", "bin/koi8rxterm", "bin/resize", "share/app-defaults/*", "share/fonts/*", "man/man1/*xterm*", "man/man1/resize*"]
 [vim]
-version = "9.2.1629-1"
+version = "9.2.1629-2"
 about = "Vi improved"
 home = "https://www.vim.org"
 needs = ["dash"]
 files = ["bin/vim*", "bin/ex", "bin/view", "bin/rview", "bin/rvim", "bin/xxd", "share/vim/*", "man/man1/vim*", "man/man1/ex.1", "man/man1/view*", "man/man1/r*vi*", "man/man1/xxd*", "man/man1/evim*"]
 [nano]
-version = "9.4-1"
+version = "9.4-2"
 about = "Small editor"
 home = "https://www.nano-editor.org"
 files = ["bin/nano", "bin/rnano", "share/nano/*", "share/doc/nano/*", "man/man*/*nano*", "info/nano*"]
@@ -246,7 +246,7 @@ about = "diff, cmp, sdiff, diff3"
 home = "https://www.gnu.org/software/diffutils/"
 files = ["bin/diff*", "bin/cmp", "bin/sdiff", "man/man1/diff*", "man/man1/cmp*", "man/man1/sdiff*", "info/diff*"]
 [patch]
-version = "2.8-1"
+version = "2.8-2"
 about = "GNU patch"
 home = "https://savannah.gnu.org/projects/patch/"
 files = ["bin/patch", "man/man1/patch.1"]
@@ -256,27 +256,33 @@ about = "GNU tar, keeps resource forks and types"
 home = "https://www.gnu.org/software/tar/"
 files = ["bin/tar", "libexec/rmt", "man/man*/*tar*", "man/man*/*rmt*", "info/tar*"]
 [gzip]
-version = "1.15-1"
+version = "1.15-2"
 about = "GNU gzip"
 home = "https://www.gnu.org/software/gzip/"
 needs = ["dash"]
 files = ["bin/gzip", "bin/gunzip", "bin/gzexe", "bin/uncompress", "bin/zcat", "bin/zcmp", "bin/zdiff", "bin/zforce", "bin/zless", "bin/zmore", "bin/znew", "man/man1/g*zip*", "man/man1/gzexe*", "man/man1/z*", "man/man1/uncompress*", "info/gzip*"]
 [xz]
-version = "5.8.5-1"
+version = "5.8.5-2"
 about = "xz and lzma"
 home = "https://tukaani.org/xz/"
 needs = ["dash"]
 files = ["bin/xz*", "bin/lz*", "bin/unxz", "bin/unlzma", "include/lzma*", "lib/liblzma*", "man/man1/xz*", "man/man1/lz*", "man/man1/un*", "share/doc/xz/*"]
 [bzip2]
-version = "1.0.8-1"
+version = "1.0.8-2"
 about = "bzip2"
 home = "https://sourceware.org/bzip2/"
 files = ["bin/bzip2*", "bin/bunzip2", "bin/bzcat", "include/bzlib.h", "lib/libbz2*", "man/man1/bz*", "man/man1/bunzip2*"]
 [infozip]
-version = "6.0-1"
+version = "6.0-2"
 about = "zip 3.0 and unzip 6.0, with Debian's fixes"
 home = "https://infozip.sourceforge.net"
 files = ["bin/zip*", "bin/unzip*", "bin/funzip", "man/man1/zip*", "man/man1/unzip*", "man/man1/funzip*"]
+[coreutils]
+version = "9.13-2"
+about = "GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file"
+home = "https://www.gnu.org/software/coreutils/"
+files = ["bin/[[]", "info/coreutils*", "man/man1/*"]
+programs = "b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum comm csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold cp install mv groups head hostid id join link ln logname ls md5sum mkdir mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami yes"
 [ncurses]
 version = "6.6-1"
 about = "Terminal descriptions, tput, tic, and the library"
@@ -293,10 +299,3 @@ version = "2026.12-1"
 about = "libpng 1.6.50, jpeg 9f and mbedTLS 3.6.8, to build against"
 home = "https://github.com/noas-slopware/machten"
 files = ["include/*", "lib/libpng*", "lib/libjpeg*", "lib/libmbed*"]
-# last, because it takes the man pages nobody else wants
-[coreutils]
-version = "9.13-2"
-about = "GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file"
-home = "https://www.gnu.org/software/coreutils/"
-files = ["bin/[[]", "info/coreutils*", "man/man1/*"]
-programs = "b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum comm csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold cp install mv groups head hostid id join link ln logname ls md5sum mkdir mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami yes"
