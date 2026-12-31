@@ -8,7 +8,7 @@ home = "https://github.com/noas-slopware/machten"
 stays = true
 files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "share/locale/*", "share/X11/*"]
 [mihari]
-version = "1.0-1"
+version = "1.1-1"
 about = "This package manager"
 home = "https://github.com/noas-slopware/machten"
 needs = ["base", "python"]

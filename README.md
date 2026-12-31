@@ -43,6 +43,8 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 	mihari owns /usr/bin/perl
 	mihari check
 
+If `mihari upgrade` says there isn't enough room in `/usr`, run `mihari upgrade mihari` first. Version 1.0 counted files that don't change.
+
 Packages come from this repository's [release](https://github.com/noas-slopware/machten/releases/tag/packages) over https. Checksums are checked before anything changes, every file is written under a new name and read back before it takes its place, and what a package replaced comes back when you remove the package. Named after Mihari Oyama from *Onimai*, who also tests things on others without asking.
 
 ## What there is
@@ -78,7 +80,7 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 | `m4` | 1.4.21 |  | GNU m4, bison and flex use it |
 | `macfile` | 1.0 |  | Type, creator and resource fork of Mac files: so a copied .sit opens in StuffIt, and BinHex, MacBinary, StuffIt in and out |
 | `make` | 4.4.1 | `/usr` | GNU make |
-| `mihari` | 1.0-1 |  | This package manager |
+| `mihari` | 1.1-1 |  | This package manager |
 | `mosaic` | 2.7ck13 |  | NCSA Mosaic with https, PNG and JPEG (X) |
 | `nano` | 9.4 |  | Small editor |
 | `ncurses` | 6.6 |  | Terminal descriptions, tput, tic, and the library |

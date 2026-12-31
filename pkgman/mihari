@@ -91,12 +91,14 @@ def unpack(tgz, have):
         if old and old['version'] == m['version'] and not FORCE: print('  is already there'); return
         for o in have.values():
             if o['name'] != name and (both := set(o['files']) & set(m['files'])): die(f'{name} and {o["name"]} both have {sorted(both)[0]}')
-        todo = []; dirs = set()
+        todo = []; dirs = set(); same = set()
         try:
             for e in t:
                 if e.offset == first.offset: continue
                 f = path(e.name); want = m['files'].get(e.name)
                 if want is None: die(f'{e.name} is not in the list of the package')
+                # an update changes a few files of many, the rest can stay
+                if old and not FORCE and old['files'].get(e.name) == want and os.path.lexists(f) and state(f) == want: same.add(e.name); continue
                 if (d := os.path.dirname(f)) not in dirs: folder(d); dirs.add(d)
                 n = f + '.new~'
                 if os.path.lexists(n): os.unlink(n)
@@ -112,10 +114,11 @@ def unpack(tgz, have):
                     os.chmod(n, e.mode & 0o7755); os.utime(n, (e.mtime, e.mtime)); continue
                 else: die(f'{e.name}: what kind of file is that')
                 todo.append((n, f, e.name))
-            if miss := set(m['files']) - {x[2] for x in todo}: die(f'{sorted(miss)[0]} is missing in {name}')
-        except BaseException:
-            for n, *_ in todo:
-                if os.path.lexists(n): os.unlink(n)
+            if miss := set(m['files']) - {x[2] for x in todo} - same: die(f'{sorted(miss)[0]} is missing in {name}')
+        except BaseException as x:
+            for l in [f'{f}.new~' for f in map(path, m['files'])]:
+                if os.path.lexists(l): os.unlink(l)
+            if isinstance(x, OSError) and x.errno == 28: die(f'no room left on the disk, {name} is as it was')
             raise
     mine = {r for o in have.values() for r in o['files']}
     for n, f, r in todo:
@@ -194,7 +197,7 @@ def put(names, idx, have):
     get = sum(idx[n]['size'] for n in names); grow = sum(disk(idx[n]) - disk(have.get(n, {})) for n in names)
     print('\n'.join(f'  {n} {have[n]["version"] + " -> " if n in have else ""}{idx[n]["version"]}' for n in names))
     for d, k in (L, 'installed'), (P, 'system'):  # /usr/local is a disk of its own
-        n = sum(idx[n].get(k, 0) - have.get(n, {}).get(k, 0) for n in names) + max(idx[n].get(k, 0) for n in names) + (get if d == L else 0)
+        n = sum(idx[n].get(k, 0) - have.get(n, {}).get(k, 0) for n in names) + max(idx[n].get(k, 0) if n not in have else 0 for n in names) + (get if d == L else 0)
         if (f := free(d)) is not None and n > 0 and f < n: die(f'not enough room in {d}: this needs {size(n)}, {size(f)} are free')
     ask(f'Download {size(get)}, {"use" if grow >= 0 else "free"} {size(abs(grow))} on disk?')
     for n in names: fetch(idx[n]['file'], f'{CACHE}/{idx[n]["file"]}', idx[n]['sha256'], idx[n]['size'])
