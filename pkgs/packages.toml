@@ -3,10 +3,10 @@
 # Raise the number after the dash when a package changes and its version doesn't.
 [base]
 version = "2026.12-3"
-about = "Settings, UTF-8 locales, CA certificates, network fix"
+about = "Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries"
 home = "https://github.com/noas-slopware/machten"
 stays = true
-files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-otsocketlib", "sbin/newseed", "share/locale/*", "share/X11/*"]
+files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "share/locale/*", "share/X11/*"]
 [mihari]
 version = "1.0-1"
 about = "This package manager"

@@ -23,7 +23,8 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 | `sh setup undo` | put everything back that was changed |
 | `sh setup user NAME` | another user gets the settings too |
 | `sh setup net` | fix Tenon's OTSocketLib, see below |
-| `sh setup net undo` | put Tenon's own back |
+| `sh setup libc` | fix Tenon's libc, which can freeze the Mac, see below |
+| `sh setup net undo`, `sh setup libc undo` | put Tenon's own back |
 
 **Where things go**, the same way Floodgap does it:
 
@@ -142,11 +143,19 @@ All three are fixed by `tenon-fixes/fix-otsocketlib`, which patches your own cop
 2. **Uploads that stop for good.** If the "data arrived" event comes while the process is inside `OTRcv`, the handler's own `OTRcv` fails, the event is gone and nobody reads again.
 3. **Lost connections.** When several callers wait, a new socket gets the last one on the list, but the first is the one taken off. So the same caller is accepted again and again, Mac OS says "bad sequence", and the rest hang. The loop that fills the list also wrote them all into one slot. In a test with 100 connections in bursts of 5, Tenon's library lost 64 and the fixed one none.
 
-The fix counts from the next start of MachTen.
+## What Tenon got wrong in libc
+`malloc` takes everything over 128 KB straight from the system, and `free` gives it back there at once. After a `fork` both processes have the same addresses. When both free such a block, it is given back twice, and in between the system may have handed it to a program that is just starting. That program finds its libc full of zeros, jumps to address 0, and the whole Mac stands still.
+
+It takes one program that does this and another one starting at the wrong moment. rsync does it every time (both sides free the file list), and with a few pipelines next to it the Mac froze within a minute. A 20-line C program with one `malloc`, one `fork` and two `free`s does it too.
+
+`tenon-fixes/fix-libc` patches your own copy: `fork` turns the big blocks off for both sides, and one from before it becomes ordinary heap when it's freed. Programs that never fork work as before. The rsync in here is safe without the fix as well, but anything else that forks isn't, Tenon's own programs included.
+
+Both fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's file on the Mac disk as `MachTen_Folder:old libc-yp`. If MachTen ever doesn't start, drag it back into `Tenon Application Libraries` as `libc-yp`.
 
 ## Things that freeze the whole Mac
 There is no memory protection between MachTen and Mac OS.
 
+- Freeing memory from before a `fork` on both sides, see above. `sh setup libc` fixes it.
 - A program that arrived incomplete. Compare checksums before running it, and replace files under a new name.
 - Running out of stack. Give programs a bigger one (`-Wl,--stack,N`). This GCC looks at the biggest function and asks for more by itself.
 - `lwarx` and `stwcx.` on an address that is not a multiple of 4, which MachTen's 2-byte struct packing makes easy. This GCC's atomics avoid it.
@@ -161,6 +170,7 @@ There is no memory protection between MachTen and Mac OS.
 - Named pipes can hang. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works, and it ends the ones nobody reads. Only `exec cmd <(...)` and `cmd <(...) &` can leave one behind, because no shell stays around to clean up. Ordinary pipes are fine.
 - The type of a new file is in memory first and doesn't always get to the disk, so a file can be typeless a few seconds later. These `cp`, `mv`, `install`, `tar`, `rsync` and `macfile` set it once more after closing the file.
 - `utimes` and `touch` do nothing on a Mac disk. `compat/` has one that works.
+- A Mac file that is open can be moved, but not replaced: `mv` over it leaves 178 bytes. And MachTen opens the file `libc-yp` for every program it starts, so without it not even `ls` runs.
 - `//` is the Mac disk. A program that turns `//` into `/` looks in the wrong place.
 - MachTen changes processes in system calls. A signal that comes between checking a flag and `select` is the normal case here, and `select` then sleeps to the end.
 - `rlim_t` is a 32-bit long. There is no `/dev/zero`.

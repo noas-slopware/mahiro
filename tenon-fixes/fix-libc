@@ -1,0 +1,52 @@
+#!/usr/bin/perl
+# Fix memory that is given back twice in Tenon's libc (Power MachTen 4.1.4, libc-yp). Works on your own copy.
+#   fix-libc OLD NEW       (OLD as MachTen shows it, resource fork included)
+#
+# malloc takes everything over 128 KB straight from the system, and free gives it back there at once. After a
+# fork both processes have the same addresses, so when both free such a block it is given back twice. In
+# between, the system may have handed it to a program that is just starting. That one finds its libc wiped,
+# jumps to address 0, and without memory protection the whole Mac stands still.
+#
+# Now fork turns the big blocks off for both sides, and a big block from before it becomes a normal piece
+# of the heap when it is freed. Nothing changes for programs that never fork.
+use strict;
+die "usage: fix-libc OLD NEW\n" unless @ARGV == 2;
+my ($src, $dst) = @ARGV;
+local $/; open(F, "< $src") or die "$src: $!\n"; binmode F; my $f = <F>; close F;
+sub bad { die "$src: $_[0], nothing written\n" }
+# AppleSingle: the data fork is entry 1, and the last one here
+bad("not an AppleSingle file") unless unpack('N', $f) == 0x51600;
+my ($n, $e, $o, $l) = unpack('n', substr($f, 24, 2));
+for my $i (0 .. $n - 1) { my ($id, $a, $b) = unpack('N3', substr($f, 26 + 12 * $i, 12)); ($e, $o, $l) = ($i, $a, $b) if $id == 1 }
+my $d = substr($f, $o, $l);
+bad("already fixed") if $l > 900000;
+bad("not the libc-yp of 4.1.4") unless $l == 538115 && $o + $l == length $f && unpack('%32C*', $d) == 45295290;
+my @h = unpack('N6C4', substr($d, 40, 28)); my $c = substr($d, $h[5], $h[4]);
+$c .= "\0" while length($c) % 16;
+
+sub w { $c .= pack('N', $_[0]) }
+sub lwz { w(32 << 26 | $_[0] << 21 | $_[2] << 16 | $_[1]) }
+sub stw { w(36 << 26 | $_[0] << 21 | $_[2] << 16 | $_[1]) }
+sub addi { w(14 << 26 | $_[0] << 21 | $_[1] << 16 | $_[2] & 0xffff) }
+sub lis { w(15 << 26 | $_[0] << 21 | $_[1]) }
+sub add { w(31 << 26 | $_[0] << 21 | $_[1] << 16 | $_[2] << 11 | 266 << 1) }
+sub rel { 18 << 26 | ($_[1] - $_[0]) & 0x3fffffc }
+sub b { w(rel(length $c, $_[0])) }
+sub hook { my ($at, $old) = @_; bad(sprintf 'wrong code at %x', $at) unless unpack('N', substr($c, $at, 4)) == $old;
+    substr($c, $at, 4) = pack('N', rel($at, length $c)) }
+
+# fork: the size from which a block is a big one, word 112 of malloc's own data, goes out of reach
+hook(0x6bc2c, 0x39600010); lwz(12, 0x1410, 2); lis(11, 0x7fff); stw(11, 112, 12); addi(11, 0, 16); b(0x6bc30);
+# free, just before a big block (r3, malloc's data in r31) goes back to the system
+hook(0x613d0, 0x80830004); lwz(4, 4, 3); lwz(9, 112, 31); lis(0, 0x7fff);
+w(0x7c890000); w(0x41860008); b(0x613d4);                       # there was no fork: go on as before
+# make it look like what malloc gets for the heap: 8 bytes at the end link it to the others
+add(11, 3, 4); addi(11, 11, -8); lwz(0, 16, 31); stw(0, 0, 11); stw(4, 4, 11); stw(11, 16, 31);
+lwz(0, 20, 31); add(0, 0, 4); stw(0, 20, 31);
+addi(4, 4, -8); stw(4, 4, 3); lis(0, 0xa0a0); w(0x60006060); stw(0, 0, 3); b(0x61408);
+
+$d .= "\0" while length($d) % 16;
+substr($d, 40, 28) = pack('N6C4', $h[0], $h[1], (length $c) x 3, length $d, @h[6 .. 9]); $d .= $c;
+substr($f, $o) = $d; substr($f, 26 + 12 * $e, 12) = pack('N3', 1, $o, length $d);
+open(F, "> $dst") or die "$dst: $!\n"; binmode F; print F $f; close F or die "$dst: $!\n";
+print "$dst: fixed\n";

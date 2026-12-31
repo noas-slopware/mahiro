@@ -5,11 +5,13 @@
 #	sh setup user NAME		let another user have the settings too (again after an update)
 #	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop, lost logins
 #	sh setup net undo		put Tenon's own OTSocketLib back
+#	sh setup libc			fix Tenon's libc: memory given back twice after a fork, which freezes the Mac
+#	sh setup libc undo		put Tenon's own libc back
 # The programs go to /usr/local, which gets a disk of its own: the file "MachTen 4.1.4:LOCAL_FFS". What was in /usr/local before is
 # copied there, and the old folder stays as it was underneath. perl, make, openssl and zlib go to /usr, the originals are kept.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
 SZ=${SIZE:-2048000}; O=/usr/local; F=/MachTen_Folder/LOCAL_FFS; M="$O/bin/python3.15 $O/bin/mihari"
-LIB="/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries/OTSocketLib"
+TL="/MachTen_Folder/Tenon Libraries"
 die() { echo "setup: $*"; exit 1; }
 [ "`whoami`" = root ] || die "only root can do this"
 
@@ -43,28 +45,44 @@ home() {
 	if [ -f "$B/Xresources" ]; then (cat "$B/Xresources"; cat "$O/etc/Xresources.light") > "$H/.Xresources"; fi
 }
 
-netback() {
-	[ -f "$B/OTSocketLib" ] || return 1
-	cp "$B/OTSocketLib" "$LIB" && cmp "$B/OTSocketLib" "$LIB" || die "COULD NOT PUT OTSocketLib BACK. Copy it from $B/OTSocketLib before you restart MachTen"
-	rm "$B/OTSocketLib"; sync; echo "Tenon's OTSocketLib is back. It counts from the next start of MachTen."
+# a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved but not replaced. So the new one is written
+# and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME", and the new one moves in
+lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; esac; }
+# the same but for 528 to 767, the part of the resource fork where Mac OS keeps notes of its own
+same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && cmp -l "$1" "$2" | awk '$1 < 529 || $1 > 768 {bad = 1} END {exit bad}'; }
+swap() {  # name and mode are part of what a Mac file reads as, so the new one has them from the start
+	T=/MachTen_Folder/new-library; OLD="/MachTen_Folder/old $N"
+	[ -d $T ] || mkdir $T || return 1
+	rm -f "$OLD"; [ -f "$OLD" ] && { echo "$OLD is in use: restart MachTen first"; return 1; }
+	cp "$1" "$T/$N" && chmod 755 "$T/$N" && sync && same "$1" "$T/$N" || { rm -f "$T/$N"; rmdir $T; return 1; }
+	# both moves in one program: without its libc MachTen cannot start another
+	perl -e '($l, $o, $n) = @ARGV; rename($l, $o) or die "$l: $!\n"; rename($n, $l) and exit 0; $e = $!; rename($o, $l); die "$n: $e\n"' "$LIB" "$OLD" "$T/$N" || return 1
+	sync; same "$1" "$LIB" || return 1
+	rmdir $T; sync
+}
+libback() {
+	lib $1; [ -f "$B/$N" ] || return 1
+	swap "$B/$N" || die "COULD NOT PUT $N BACK. Copy it from $B/$N before you restart MachTen"
+	rm "$B/$N"; sync; echo "Tenon's $N is back. It counts from the next start of MachTen."
 }
 
 case $1 in
-net)
-	B=/home/root/before-saner2
-	if [ "$2" = undo ]; then netback || die "it is not changed"; exit 0; fi
-	[ -x "$O/sbin/fix-otsocketlib" ] || die "run plain setup first"
+net|libc)
+	B=/home/root/before-saner2; lib $1
+	if [ "$2" = undo ]; then libback $1 || die "it is not changed"; exit 0; fi
+	X=$O/sbin/fix-otsocketlib; [ $1 = libc ] && X=$O/sbin/fix-libc
+	[ -x $X ] || die "run plain setup first"
 	[ -d "$B" ] || mkdir "$B" || exit 1
-	[ -f "$B/OTSocketLib" ] || { cp "$LIB" "$B/OTSocketLib" && cmp "$LIB" "$B/OTSocketLib"; } || die "could not save the original"
-	"$O/sbin/fix-otsocketlib" "$B/OTSocketLib" "$B/fixed" || { cmp "$LIB" "$B/OTSocketLib" && rm "$B/OTSocketLib"; exit 1; }
-	cp "$B/fixed" "$LIB" && cmp "$B/fixed" "$LIB" || { echo "copying went wrong"; netback; exit 1; }
-	rm "$B/fixed"; sync; echo "done. It counts from the next start of MachTen. To go back: sh setup net undo"; exit 0 ;;
+	[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original"
+	$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
+	swap "$B/fixed" || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $1; rm -f "$B/fixed"; exit 1; }
+	rm "$B/fixed"; sync; echo "done. It counts from the next start of MachTen. To go back: sh setup $1 undo"; exit 0 ;;
 undo)
 	U=${2:-root}; H=/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
 	[ -d "$B" ] || die "nothing to undo in $H"
 	if [ $U = root ]; then
 		if [ -f "$O/bin/mihari" ]; then $M -y --anyway remove `cd $O/var/pkg && for i in perl make openssl zlib; do [ -f $i.json ] && echo $i; done` || die "could not put Tenon's perl, make and zlib back"; fi
-		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; netback
+		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; libback net; libback libc
 	else rm -f "$H/.saner-seed"; fi
 	for f in $FILES; do back $f "$H/.$f"; done
 	rm -r "$B"; [ $U = root ] || { sync; echo done; exit 0; }
@@ -79,7 +97,7 @@ user)
 	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
 	sync; echo "done, $2 has the new settings at the next login"; exit 0 ;;
 '') ;;
-*) die "setup, setup undo, setup user NAME, setup undo NAME, setup net or setup net undo" ;;
+*) die "setup, setup undo, setup user NAME, setup undo NAME, setup net, setup libc, or those two with undo" ;;
 esac
 
 for f in start.tgz start.sum packages.sum list; do [ -f "$K/$f" ] || die "$f is missing next to setup"; done

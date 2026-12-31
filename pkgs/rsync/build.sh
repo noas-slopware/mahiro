@@ -16,6 +16,9 @@ r('main.c', ('	got_sigusr2 = 1;\n', '	int e = errno;\n	got_sigusr2 = 1;\n	if (si
 r('io.c', ('volatile sig_atomic_t got_sigusr2 = 0;', 'int sigusr2_pipe[2] = { -1, -1 };\nvolatile sig_atomic_t got_sigusr2 = 0;'),
  ('	struct pollfd pfds[4];', '	struct pollfd pfds[5];'),
  ('		cnt = poll(pfds, npfds, timeout);\n', '		if (sigusr2_pipe[0] >= 0) { pfds[npfds].fd = sigusr2_pipe[0]; pfds[npfds].events = POLLIN; pfds[npfds].revents = 0; }\n		cnt = poll(pfds, npfds + (sigusr2_pipe[0] >= 0), timeout);\n'))
+# Both sides of a fork free the file list. Tenon's libc gives a big block back to the system each time, the second time out of the
+# hands of whoever has it now, and the Mac freezes. tenon-fixes/fix-libc is the cure; this keeps rsync safe on a libc without it.
+r('main.c', ('	raise_fd_limit();\n\n#ifdef HAVE_SIGACTION', '	{ extern unsigned malloc_icb[]; malloc_icb[28] = 0x7fffffff; }  /* no block is big */\n	raise_fd_limit();\n\n#ifdef HAVE_SIGACTION'))
 # Mac files: the type has to get onto the disk, and there can be no holes in the stream
 open('mactype.h', 'w').write(open(sys.argv[1]).read())
 r('fileio.c', ('int write_file(int f, int use_seek, OFF_T offset, const char *buf, int len)\n{\n\tint ret = 0;\n', '#include "mactype.h"\nstatic int mac_typed; static unsigned char mac_info[16];\nvoid mac_finish(const char *file) { if (mac_typed) mactype(file, mac_info, 0); }\nint write_file(int f, int use_seek, OFF_T offset, const char *buf, int len)\n{\n\tint ret = 0;\n\tif (offset == 0) mac_typed = mactype_of(buf, len, mac_info);\n'),
