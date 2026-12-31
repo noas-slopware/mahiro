@@ -20,9 +20,84 @@ about = "System info in pride colours, knows MachTen"
 home = "https://github.com/hykilpikonna/hyfetch"
 needs = ["python", "bash", "coreutils", "sed", "gawk", "grep"]
 files = ["bin/hyfetch", "bin/neowofetch", "bin/macinfo", "share/hyfetch/*"]
+[macfile]
+version = "1.0-1"
+about = "Type, creator and resource fork of Mac files: so a copied .sit opens in StuffIt, and BinHex, MacBinary, StuffIt in and out"
+home = "https://github.com/noas-slopware/machten"
+files = ["bin/macfile", "man/man1/macfile*"]
+[rsync]
+version = "3.5.3-1"
+about = "Copies only what changed, here or over ssh"
+home = "https://rsync.samba.org"
+needs = ["dropbear"]
+files = ["bin/rsync*", "man/man*/rsync*"]
+[wget]
+version = "1.25.0-1"
+about = "Downloads, whole sites too, checks certificates"
+home = "https://www.gnu.org/software/wget/"
+needs = ["base"]
+files = ["bin/wget", "etc/wgetrc", "man/man1/wget*", "info/wget*"]
+[screen]
+version = "5.0.4-1"
+about = "Several terminals in one, and they stay when you leave"
+home = "https://www.gnu.org/software/screen/"
+needs = ["ncurses"]
+files = ["bin/screen*", "share/screen/*", "man/man1/screen*", "info/screen*"]
+[file]
+version = "5.48-1"
+about = "Tells what a file is by looking into it"
+home = "https://www.darwinsys.com/file/"
+files = ["bin/file", "include/magic.h", "lib/libmagic*", "share/misc/magic*", "man/man1/file.1", "man/man*/*magic*"]
+[tree]
+version = "2.3.2-1"
+about = "Folders as a tree"
+home = "https://gitlab.com/OldManProgrammer/unix-tree"
+files = ["bin/tree", "man/man1/tree*"]
+[jq]
+version = "1.8.2-1"
+about = "Takes JSON apart on the command line"
+home = "https://jqlang.org"
+files = ["bin/jq", "include/jq.h", "include/jv.h", "include/onig*", "lib/libjq*", "lib/libonig*", "man/man1/jq*", "share/doc/jq/*"]
+[sqlite]
+version = "3.55.0-1"
+about = "SQL database in a file, sqlite3 and the library"
+home = "https://www.sqlite.org"
+files = ["bin/sqlite3", "include/sqlite3*", "lib/libsqlite3*", "man/man1/sqlite3*"]
+[lua]
+version = "5.5.1-1"
+about = "Small scripting language"
+home = "https://www.lua.org"
+files = ["bin/lua", "bin/luac", "include/lua*.h", "include/lauxlib.h", "include/lualib.h", "include/lua.hpp", "lib/liblua*", "man/man1/lua*"]
+[m4]
+version = "1.4.21-1"
+about = "GNU m4, bison and flex use it"
+home = "https://www.gnu.org/software/m4/"
+files = ["bin/m4", "man/man1/m4*", "info/m4*"]
+[bison]
+version = "3.8.2-1"
+about = "Makes parsers"
+home = "https://www.gnu.org/software/bison/"
+needs = ["m4"]
+files = ["bin/bison", "share/bison/*", "man/man1/bison*", "info/bison*", "share/doc/bison/*"]
+[flex]
+version = "2.7.20-1"
+about = "Makes scanners"
+home = "https://github.com/westes/flex"
+needs = ["m4"]
+files = ["bin/flex*", "include/FlexLexer.h", "lib/libfl*", "man/man1/flex*", "info/flex*", "share/doc/flex/*"]
+[zstd]
+version = "1.6.0-1"
+about = "Quick compression, .zst"
+home = "https://facebook.github.io/zstd/"
+files = ["bin/zstd*", "bin/unzstd", "man/man1/zstd*"]
+[nethack]
+version = "5.0.0-1"
+about = "The dungeon. Everybody's saves are in their own ~/.nethack"
+home = "https://www.nethack.org"
+files = ["bin/nethack", "lib/nethack/*", "man/man6/nethack*"]
 [python]
 version = "3.15.3-1"
-about = "Python, no threads"
+about = "Python with sqlite3, no threads"
 home = "https://www.python.org"
 needs = ["base"]
 stays = true
@@ -175,10 +250,10 @@ about = "GNU patch"
 home = "https://savannah.gnu.org/projects/patch/"
 files = ["bin/patch", "man/man1/patch.1"]
 [tar]
-version = "1.35-1"
-about = "GNU tar, called gtar (drops Mac resource forks)"
+version = "1.35-2"
+about = "GNU tar, keeps resource forks and types"
 home = "https://www.gnu.org/software/tar/"
-files = ["bin/gtar", "libexec/grmt", "man/man*/*tar*", "man/man*/*rmt*", "info/tar*"]
+files = ["bin/tar", "libexec/rmt", "man/man*/*tar*", "man/man*/*rmt*", "info/tar*"]
 [gzip]
 version = "1.15-1"
 about = "GNU gzip"
@@ -201,12 +276,6 @@ version = "6.0-1"
 about = "zip 3.0 and unzip 6.0, with Debian's fixes"
 home = "https://infozip.sourceforge.net"
 files = ["bin/zip*", "bin/unzip*", "bin/funzip", "man/man1/zip*", "man/man1/unzip*", "man/man1/funzip*"]
-[coreutils]
-version = "9.13-1"
-about = "GNU ls, cat, date, sort... (cp, mv, install as gcp, gmv, ginstall)"
-home = "https://www.gnu.org/software/coreutils/"
-files = ["bin/[[]", "info/coreutils*", "man/man1/*"]
-programs = "b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum comm csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold gcp ginstall gmv groups head hostid id join link ln logname ls md5sum mkdir mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami yes"
 [ncurses]
 version = "6.6-1"
 about = "Terminal descriptions, tput, tic, and the library"
@@ -223,3 +292,10 @@ version = "2026.12-1"
 about = "libpng 1.6.50, jpeg 9f and mbedTLS 3.6.8, to build against"
 home = "https://github.com/noas-slopware/machten"
 files = ["include/*", "lib/libpng*", "lib/libjpeg*", "lib/libmbed*"]
+# last, because it takes the man pages nobody else wants
+[coreutils]
+version = "9.13-2"
+about = "GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file"
+home = "https://www.gnu.org/software/coreutils/"
+files = ["bin/[[]", "info/coreutils*", "man/man1/*"]
+programs = "b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum comm csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold cp install mv groups head hostid id join link ln logname ls md5sum mkdir mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami yes"

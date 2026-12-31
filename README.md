@@ -1,6 +1,6 @@
 # machten
 
-New programs for Power MachTen 4.1.4, Tenon's 4.4BSD that runs inside Mac OS 9 on a PowerPC Mac. bash 5.3, Python 3.15, GCC 16 that runs on the Mac itself, git over https, the GNU tools, Tcl/Tk, OpenSSL, a UTF-8 terminal, and `mihari`, a package manager for all of it. The kernel, the C library and the X server are still Tenon's.
+New programs for Power MachTen 4.1.4, Tenon's 4.4BSD that runs inside Mac OS 9 on a PowerPC Mac. bash 5.3, Python 3.15, GCC 16 that runs on the Mac itself, git over https, the GNU tools (and they keep resource forks), rsync, SQLite, NetHack, Tcl/Tk, OpenSSL, a UTF-8 terminal, and `mihari`, a package manager for all of it. The kernel, the C library and the X server are still Tenon's.
 
 It picks up where [Floodgap's MachTen pages](http://www.floodgap.com/retrotech/machten/base.html) stop ("you are stuck with gcc 2.8.1").
 
@@ -50,14 +50,17 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 | `base` | 2026.12-2 |  | Settings, UTF-8 locales, CA certificates, network fix |
 | `bash` | 5.3.20 |  | GNU shell |
 | `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
+| `bison` | 3.8.2 |  | Makes parsers |
 | `bzip2` | 1.0.8 |  | bzip2 |
 | `carl` | 2.2 |  | Tiny TLS downloader from Crypto Ancienne (doesn't check certificates) |
-| `coreutils` | 9.13 |  | GNU ls, cat, date, sort... (cp, mv, install as gcp, gmv, ginstall) |
+| `coreutils` | 9.13 |  | GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file |
 | `curl` | 8.24.0 |  | Downloads, checks certificates |
 | `dash` | 0.5.13.6 |  | Small, quick POSIX shell |
 | `diffutils` | 3.12 |  | diff, cmp, sdiff, diff3 |
 | `dropbear` | 2026.95 |  | ssh server and client, scp and sftp server |
+| `file` | 5.48 |  | Tells what a file is by looking into it |
 | `findutils` | 4.11.0 |  | find, xargs, locate |
+| `flex` | 2.7.20 |  | Makes scanners |
 | `gawk` | 5.4.2 |  | GNU awk |
 | `gcc` | 16.1.0 |  | C and C++ compiler that runs on the Mac (C23, C++26) |
 | `git` | 2.56.1 |  | Version control, over ssh and https |
@@ -66,26 +69,37 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 | `httpi` | 1.7.2 |  | Small web server in Perl, set up with its own configure script |
 | `hyfetch` | 1.99.0 |  | System info in pride colours, knows MachTen |
 | `infozip` | 6.0 |  | zip 3.0 and unzip 6.0, with Debian's fixes |
+| `jq` | 1.8.2 |  | Takes JSON apart on the command line |
 | `less` | 710 |  | Pager |
 | `libs` | 2026.12 |  | libpng 1.6.50, jpeg 9f and mbedTLS 3.6.8, to build against |
+| `lua` | 5.5.1 |  | Small scripting language |
 | `lynx` | 2.9.3 |  | Web browser for the terminal |
+| `m4` | 1.4.21 |  | GNU m4, bison and flex use it |
+| `macfile` | 1.0 |  | Type, creator and resource fork of Mac files: so a copied .sit opens in StuffIt, and BinHex, MacBinary, StuffIt in and out |
 | `make` | 4.4.1 | `/usr` | GNU make |
 | `mihari` | 1.0-1 |  | This package manager |
 | `mosaic` | 2.7ck13 |  | NCSA Mosaic with https, PNG and JPEG (X) |
 | `nano` | 9.4 |  | Small editor |
 | `ncurses` | 6.6 |  | Terminal descriptions, tput, tic, and the library |
+| `nethack` | 5.0.0 |  | The dungeon. Everybody's saves are in their own ~/.nethack |
 | `openssl` | 3.5.10 | `/usr` | TLS and crypto: the openssl program and libraries |
 | `patch` | 2.8 |  | GNU patch |
 | `perl` | 5.6.2 | `/usr` | Perl |
-| `python` | 3.15.3 |  | Python, no threads |
+| `python` | 3.15.3 |  | Python with sqlite3, no threads |
+| `rsync` | 3.5.3 |  | Copies only what changed, here or over ssh |
+| `screen` | 5.0.4 |  | Several terminals in one, and they stay when you leave |
 | `sed` | 4.10 |  | GNU sed |
-| `tar` | 1.35 |  | GNU tar, called gtar (drops Mac resource forks) |
+| `sqlite` | 3.55.0 |  | SQL database in a file, sqlite3 and the library |
+| `tar` | 1.35 |  | GNU tar, keeps resource forks and types |
 | `tcltk` | 8.6.19 |  | Tcl and Tk (tclsh, wish) |
 | `tcsh` | 6.24.16 |  | The C shell, with history and completion |
+| `tree` | 2.3.2 |  | Folders as a tree |
 | `vim` | 9.2.1629 |  | Vi improved |
+| `wget` | 1.25.0 |  | Downloads, whole sites too, checks certificates |
 | `xterm` | 415 |  | Terminal for X: UTF-8, 256 colours, Korean and Japanese |
 | `xz` | 5.8.5 |  | xz and lzma |
 | `zlib` | 1.4 | `/usr` | Compression library |
+| `zstd` | 1.6.0 |  | Quick compression, .zst |
 
 The ones marked `/usr` replace Tenon's own, the rest go to `/usr/local`.
 
@@ -93,13 +107,27 @@ And what there isn't:
 
 | | |
 |---|---|
-| cp, mv, install and tar from GNU | they lose the Mac half of a file (the resource fork), so they are called `gcp`, `gmv`, `ginstall` and `gtar`, and Tenon's stay |
 | OpenSSH | Dropbear does its job, only `sftp-server` is from OpenSSH |
 | egd, prngd | not needed, the programs keep a secret of their own (`/etc/dropbear/seed`) |
 | HTTPi | comes with its own configure script (`/usr/local/share/httpi`), nothing is switched on for you |
 | SOCKS5, Arena, busybox | not done |
-| Python threads, sqlite3, tkinter | MachTen has no threads worth the name, the other two are not done |
+| Python threads, tkinter | MachTen has no threads worth the name, tkinter is not done |
+| Autoconf, Automake | the new ones need a newer Perl than 5.6 |
+| StuffIt X, unpacking Compact Pro | not done |
 | dlopen | everything is static |
+
+## Mac files
+A StuffIt or BinHex file that came over scp or ftp is only bytes: no type, no creator, and the Finder doesn't know what to do with it. `macfile` looks into the file and writes what's missing.
+
+	macfile fix app.sit photo.jpg		now they open with a double click
+	macfile app.sit				type, creator, size of both forks, and what it is
+	macfile set -t APPL -c MOSS Navigator	set them yourself
+	macfile set -r Navigator.rsrc Navigator	put in a resource fork from a file
+	macfile hqx Navigator			pack both forks for the way out (or bin, for MacBinary)
+	macfile x app.sit.hqx			unpack BinHex, MacBinary and StuffIt (up to 7) in MachTen
+	macfile l app.sit			only list
+
+`cp`, `mv`, `install`, `tar` and `rsync` keep the resource fork, type and creator, on Mac disks and on MachTen's. Tar files and copies on another system hold such a file as AppleSingle, because that is what MachTen shows to every program: a header, the resource fork, then the data. So `gzip`, `grep` or `scp` see the header too, once a file has a type. `cat`, `md5sum`, `sort` and the other readers in `coreutils` here give you what's in the data fork, and `macfile set -t BINA -c MUMM file` makes a file plain again.
 
 ## UTF-8 and X
 - Tenon's libc can do UTF-8, it just came without a locale file. `pkgs/locale` makes one (`en_US`, `ko_KR` and `ja_JP.UTF-8`), and `LC_CTYPE` is set to `en_US.UTF-8`. Tenon's X library gets the same names for its own `en_US.utf`.
@@ -131,6 +159,10 @@ There is no memory protection between MachTen and Mac OS.
 - A program with more than about 5 MB of variables doesn't start ("I/O error"). Mac OS puts them into MachTen's own application heap, and everything that runs shares it. Programs made with this GCC don't have that limit: `mtpef` packs big data behind the code, and the program moves it into ordinary memory when it starts.
 - Tenon's `scanf` writes 4 bytes for `%llu` and `%zu` and doesn't know `%hhd`, its `strtod` doesn't know `inf`, `nan` or `0x1p4`, and its `printf` is just as old. `compat/` has new ones, so programs made with this GCC have them.
 - Named pipes can hang. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works, and it ends the ones nobody reads. Only `exec cmd <(...)` and `cmd <(...) &` can leave one behind, because no shell stays around to clean up. Ordinary pipes are fine.
+- The type of a new file is in memory first and doesn't always get to the disk, so a file can be typeless a few seconds later. These `cp`, `mv`, `install`, `tar`, `rsync` and `macfile` set it once more after closing the file.
+- `utimes` and `touch` do nothing on a Mac disk. `compat/` has one that works.
+- `//` is the Mac disk. A program that turns `//` into `/` looks in the wrong place.
+- MachTen changes processes in system calls. A signal that comes between checking a flag and `select` is the normal case here, and `select` then sleeps to the end.
 - `rlim_t` is a 32-bit long. There is no `/dev/zero`.
 - "I/O error" when starting a program is the loader: `dmesg` says why.
 

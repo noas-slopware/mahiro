@@ -1,0 +1,401 @@
+--- a/unstuff.c
++++ b/unstuff.c
+@@ -307,7 +307,7 @@
+ 
+ static int huff_parse(PrefixCode *pc, BitReader *br, int depth)
+ {
+-    if (depth > 300 || br->overrun) return 0;
++    if (depth > 300 || br->overrun || pc->count > 1024) { br->overrun++; return 0; } /* a real tree has 511 nodes at most */
+     if (br_bit(br) == 1) return -((int)br_bits(br, 8) + 1);
+     int n = pc_newnode(pc);
+     int32_t a = huff_parse(pc, br, depth + 1);
+@@ -362,7 +362,8 @@
+                 if (sp_ >= 16384) { rc = -1; goto done; } \
+                 stack[sp_++] = dict[ptr_]; ptr_ = dict[ptr_ - 1]; \
+             } \
+-            if (op < outlen) out[op++] = (uint8_t)ptr_; \
++            if (op >= outlen) break; /* a broken code can stand for billions of bytes */ \
++            out[op++] = (uint8_t)ptr_; \
+         } \
+     } while (0)
+ 
+@@ -373,6 +374,7 @@
+             dict[255] = (uint16_t)ptr;
+             MW_OUT(ptr);
+             while (op < outlen && !br_eof(&br) && (ptr = (int)br_bits_le(&br, bits)) < max) {
++                if (max >= 16384) { rc = -1; goto done; }
+                 dict[max++] = (uint16_t)ptr;
+                 if (max == max1) { max1 <<= 1; bits++; }
+                 MW_OUT(ptr);
+@@ -805,61 +807,6 @@
+ static inline uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+ static inline uint16_t be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
+ 
+-/* Mac Roman -> UTF-8 */
+-static const uint16_t macroman_high[128] = {
+-    0x00C4,0x00C5,0x00C7,0x00C9,0x00D1,0x00D6,0x00DC,0x00E1,0x00E0,0x00E2,0x00E4,0x00E3,0x00E5,0x00E7,0x00E9,0x00E8,
+-    0x00EA,0x00EB,0x00ED,0x00EC,0x00EE,0x00EF,0x00F1,0x00F3,0x00F2,0x00F4,0x00F6,0x00F5,0x00FA,0x00F9,0x00FB,0x00FC,
+-    0x2020,0x00B0,0x00A2,0x00A3,0x00A7,0x2022,0x00B6,0x00DF,0x00AE,0x00A9,0x2122,0x00B4,0x00A8,0x2260,0x00C6,0x00D8,
+-    0x221E,0x00B1,0x2264,0x2265,0x00A5,0x00B5,0x2202,0x2211,0x220F,0x03C0,0x222B,0x00AA,0x00BA,0x03A9,0x00E6,0x00F8,
+-    0x00BF,0x00A1,0x00AC,0x221A,0x0192,0x2248,0x2206,0x00AB,0x00BB,0x2026,0x00A0,0x00C0,0x00C3,0x00D5,0x0152,0x0153,
+-    0x2013,0x2014,0x201C,0x201D,0x2018,0x2019,0x00F7,0x25CA,0x00FF,0x0178,0x2044,0x20AC,0x2039,0x203A,0xFB01,0xFB02,
+-    0x2021,0x00B7,0x201A,0x201E,0x2030,0x00C2,0x00CA,0x00C1,0x00CB,0x00C8,0x00CD,0x00CE,0x00CF,0x00CC,0x00D3,0x00D4,
+-    0xF8FF,0x00D2,0x00DA,0x00DB,0x00D9,0x0131,0x02C6,0x02DC,0x00AF,0x02D8,0x02D9,0x02DA,0x00B8,0x02DD,0x02DB,0x02C7
+-};
+-
+-/* Returns 1 if s[0..n) is well-formed UTF-8 containing at least one
+-   multi-byte sequence.  Some archivers (e.g. StuffIt on Mac OS X) store
+-   names already in UTF-8; those must not be re-converted from Mac Roman. */
+-static int looks_like_utf8(const uint8_t *s, int n)
+-{
+-    int multibyte = 0;
+-    for (int i = 0; i < n; ) {
+-        unsigned c = s[i];
+-        int len;
+-        if (c < 0x80) { i++; continue; }
+-        else if ((c & 0xE0) == 0xC0 && c >= 0xC2) len = 2;
+-        else if ((c & 0xF0) == 0xE0) len = 3;
+-        else if ((c & 0xF8) == 0xF0 && c <= 0xF4) len = 4;
+-        else return 0;
+-        if (i + len > n) return 0;
+-        for (int k = 1; k < len; k++)
+-            if ((s[i + k] & 0xC0) != 0x80) return 0;
+-        i += len;
+-        multibyte = 1;
+-    }
+-    return multibyte;
+-}
+-
+-static char *macroman_to_utf8(const uint8_t *s, int n)
+-{
+-    char *out = malloc((size_t)n * 3 + 1), *p = out;
+-    if (looks_like_utf8(s, n)) {
+-        for (int i = 0; i < n; i++) *p++ = s[i] == '/' ? ':' : (char)s[i];
+-        *p = 0;
+-        return out;
+-    }
+-    for (int i = 0; i < n; i++) {
+-        unsigned c = s[i];
+-        if (c == '/') c = ':';          /* '/' is legal in Mac names, not in POSIX ones */
+-        if (c < 0x80) { *p++ = (char)c; continue; }
+-        unsigned u = macroman_high[c - 0x80];
+-        if (u < 0x800) { *p++ = (char)(0xC0 | (u >> 6)); *p++ = (char)(0x80 | (u & 0x3F)); }
+-        else { *p++ = (char)(0xE0 | (u >> 12)); *p++ = (char)(0x80 | ((u >> 6) & 0x3F)); *p++ = (char)(0x80 | (u & 0x3F)); }
+-    }
+-    *p = 0;
+-    return out;
+-}
+-
+ static char *path_join(const char *dir, const char *name)
+ {
+     if (!dir || !*dir) return strdup(name);
+@@ -884,7 +831,7 @@
+     while (off + 112 <= totalsize) {
+         const uint8_t *h = d + off;
+         if (be16(h + 110) != crc16(0, h, 110)) {
+-            fprintf(stderr, "unstuff: bad header CRC at offset %zu\n", off);
++            fprintf(stderr, "macfile: bad header CRC at offset %zu\n", off);
+             break;
+         }
+         int rmethod = h[0], dmethod = h[1];
+@@ -892,7 +839,7 @@
+         uint32_t rlen = be32(h + 84), dlen = be32(h + 88), rclen = be32(h + 92), dclen = be32(h + 96);
+         size_t start = off + 112;
+ 
+-        char *name = macroman_to_utf8(h + 3, namelen);
++        char *name = mac_name(h + 3, namelen);
+         char *path = path_join(curdir, name);
+         free(name);
+ 
+@@ -901,7 +848,8 @@
+             Entry *e = entry_add(list);
+             e->path = path; e->isdir = true;
+             e->cdate = be32(h + 76); e->mdate = be32(h + 80); e->finderflags = be16(h + 74);
+-            if (depth < 256) dirstack[depth++] = curdir;
++            if (depth >= 256) { fprintf(stderr, "macfile: too many folders inside each other\n"); break; }
++            dirstack[depth++] = curdir;
+             curdir = strdup(path);
+             off = start;
+         } else if (dkind == 0x21 || rkind == 0x21) {   /* folder end */
+@@ -910,6 +858,7 @@
+             curdir = depth > 0 ? dirstack[--depth] : strdup("");
+             off = start;
+         } else {
++            if (rclen > len - start || dclen > len - start - rclen) { fprintf(stderr, "macfile: the archive ends too early\n"); free(path); break; }
+             Entry *e = entry_add(list);
+             e->path = path;
+             e->type = be32(h + 66); e->creator = be32(h + 70); e->finderflags = be16(h + 74);
+@@ -921,9 +870,10 @@
+             off = start + rclen + dclen;
+         }
+     }
++    bool whole = off + 112 > totalsize && be32(d + 6) <= len && !depth;
+     free(curdir);
+     while (depth > 0) free(dirstack[--depth]);
+-    return 0;
++    return !whole;
+ }
+ 
+ /* ------------------------------------------------------------------------ */
+@@ -935,23 +885,29 @@
+ {
+     if (len < 100) return -1;
+     int flags = d[83];
+-    if (d[82] != 5) { fprintf(stderr, "unstuff: unknown StuffIt 5 archive version %d\n", d[82]); return -1; }
++    if (d[82] != 5) { fprintf(stderr, "macfile: unknown StuffIt 5 archive version %d\n", d[82]); return -1; }
+     int numentries = be16(d + 92);
+     uint32_t firstoffs = be32(d + 94);
+-    if (flags & 0x80) fprintf(stderr, "unstuff: warning: archive is password protected; encrypted entries will be skipped\n");
++    if (flags & 0x80) fprintf(stderr, "macfile: warning: archive is password protected; encrypted entries will be skipped\n");
+ 
+     DirMap *dirs = NULL; int ndirs = 0;
+     size_t off = firstoffs;
+ 
+-    for (int i = 0; i < numentries; i++) {
++    if (off > len) return -1;
++    int i;
++    for (i = 0; i < numentries; i++) {
+         if (off + 48 > len || be32(d + off) != 0xA5A5A5A5) {
+-            fprintf(stderr, "unstuff: bad entry header at offset %zu\n", off);
++            fprintf(stderr, "macfile: bad entry header at offset %zu\n", off);
+             break;
+         }
+         const uint8_t *h = d + off;
+         int version = h[4];
+         unsigned headersize = be16(h + 6);
+         size_t headerend = off + headersize;
++        if (headersize < 48 || headerend > len || crc16(crc16(crc16(0, h, 32), (const uint8_t *)"\0", 2), h + 34, headersize - 34) != be16(h + 32)) {
++            fprintf(stderr, "macfile: bad header CRC at offset %zu\n", off);
++            break;
++        }
+         int eflags = h[9];
+         uint32_t cdate = be32(h + 10), mdate = be32(h + 14);
+         uint32_t diroffs = be32(h + 26);
+@@ -965,6 +921,7 @@
+         if (eflags & 0x40) {
+             numfiles = be16(d + p); p += 2;
+             if (dlen == 0xffffffff) { /* end-of-folder marker, doesn't count */
++                if (headerend <= off) break;
+                 numentries++;
+                 off = headerend;
+                 continue;
+@@ -972,11 +929,12 @@
+         } else {
+             dmethod = d[p]; int passlen = d[p + 1]; p += 2;
+             if ((eflags & 0x20) && dlen) { dencrypted = true; p += passlen; }
+-            else if (passlen) { fprintf(stderr, "unstuff: unexpected password data\n"); break; }
++            else if (passlen) { fprintf(stderr, "macfile: unexpected password data\n"); break; }
+         }
+         if (p + (size_t)namelen > len) break;
+-        char *name = macroman_to_utf8(d + p, namelen); p += (size_t)namelen;
++        char *name = mac_name(d + p, namelen); p += (size_t)namelen;
+         if (p < headerend) { /* comment */
++            if (p + 4 > len) { free(name); break; }
+             unsigned csize = be16(d + p); p += 4 + csize;
+         }
+         if (p + 14 > len) { free(name); break; }
+@@ -992,9 +950,10 @@
+             rlen = be32(d + p); rclen = be32(d + p + 4); rcrc = be16(d + p + 8); rmethod = d[p + 12];
+             int passlen = d[p + 13]; p += 14;
+             if ((eflags & 0x20) && rlen) { rencrypted = true; p += passlen; }
+-            else if (passlen) { fprintf(stderr, "unstuff: unexpected password data\n"); free(name); break; }
++            else if (passlen) { fprintf(stderr, "macfile: unexpected password data\n"); free(name); break; }
+         }
+         size_t datastart = p;
++        if (datastart > len || (!(eflags & 0x40) && (rclen > len - datastart || dclen > len - datastart - rclen))) { fprintf(stderr, "macfile: the archive ends too early\n"); free(name); break; }
+ 
+         const char *parent = "";
+         for (int k = 0; k < ndirs; k++) if (dirs[k].offs == diroffs) { parent = dirs[k].path; break; }
+@@ -1020,7 +979,7 @@
+         }
+     }
+     free(dirs);
+-    return 0;
++    return i < numentries;
+ }
+ 
+ /* ------------------------------------------------------------------------ */
+@@ -1040,7 +999,7 @@
+ {
+     *crcbad = false;
+     if (f->encrypted) { fprintf(stderr, "  %s: encrypted, skipped\n", what); return NULL; }
+-    if (f->offset + f->complen > len) { fprintf(stderr, "  %s: data lies outside the archive\n", what); return NULL; }
++    if (f->offset > len || f->complen > len - f->offset || f->len > 0x20000000u) { fprintf(stderr, "  %s: data lies outside the archive\n", what); return NULL; }
+     uint8_t *out = malloc(f->len ? f->len : 1);
+     const uint8_t *in = d + f->offset;
+     int rc, arsenic_crcok = -1;
+@@ -1082,174 +1041,3 @@
+     free(tmp);
+     return (r < 0 && errno != EEXIST) ? -1 : 0;
+ }
+-
+-static int write_file(const char *path, const uint8_t *buf, size_t n)
+-{
+-    FILE *f = fopen(path, "wb");
+-    if (!f) { fprintf(stderr, "unstuff: cannot create %s: %s\n", path, strerror(errno)); return -1; }
+-    if (n && fwrite(buf, 1, n, f) != n) { fprintf(stderr, "unstuff: write error on %s\n", path); fclose(f); return -1; }
+-    fclose(f);
+-    return 0;
+-}
+-
+-static void set_mtime(const char *path, uint32_t macdate)
+-{
+-    if (!macdate) return;
+-    struct timeval tv[2];
+-    tv[0].tv_sec = tv[1].tv_sec = (time_t)macdate - 2082844800LL; /* 1904 -> 1970 */
+-    tv[0].tv_usec = tv[1].tv_usec = 0;
+-    utimes(path, tv);
+-}
+-
+-static void fourcc(uint32_t v, char *out)
+-{
+-    for (int i = 0; i < 4; i++) { int c = (v >> (24 - 8 * i)) & 0xff; out[i] = (c >= 32 && c < 127) ? (char)c : '.'; }
+-    out[4] = 0;
+-}
+-
+-static void usage(void)
+-{
+-    fprintf(stderr,
+-        "usage: unstuff [-l] [-t] [-q] [-R] [-X] [-o dir] archive.sit\n"
+-        "  -l      list entries only\n"
+-        "  -t      test: decompress and verify checksums, write nothing\n"
+-        "  -q      quiet (errors and warnings only)\n"
+-        "  -R      skip resource forks\n"
+-        "  -X      write resource forks natively (macOS ..namedfork/rsrc)\n"
+-        "          instead of as name.rsrc sidecar files\n"
+-        "  -o dir  extract into dir (default: current directory)\n"
+-        "Handles classic StuffIt (SIT!) and StuffIt 5 archives, optionally\n"
+-        "MacBinary-wrapped. Methods: none, RLE90, LZW, Huffman, Miller-Wegman,\n"
+-        "LZ+Huffman (13), Arsenic (15). Not handled: encrypted entries,\n"
+-        "LZAH (5), method 6, Installer (14), StuffIt X, BinHex (.hqx).\n");
+-    exit(2);
+-}
+-
+-int main(int argc, char **argv)
+-{
+-    bool list_only = false, test_only = false, quiet = false, no_rsrc = false, native_rsrc = false;
+-    const char *outdir = ".";
+-    int opt;
+-    while ((opt = getopt(argc, argv, "ltqRXo:h")) != -1) {
+-        switch (opt) {
+-        case 'l': list_only = true; break;
+-        case 't': test_only = true; break;
+-        case 'q': quiet = true; break;
+-        case 'R': no_rsrc = true; break;
+-        case 'X': native_rsrc = true; break;
+-        case 'o': outdir = optarg; break;
+-        default: usage();
+-        }
+-    }
+-    if (optind != argc - 1) usage();
+-    const char *archive = argv[optind];
+-
+-    init_crc_tables();
+-
+-    FILE *f = fopen(archive, "rb");
+-    if (!f) { fprintf(stderr, "unstuff: cannot open %s: %s\n", archive, strerror(errno)); return 1; }
+-    fseek(f, 0, SEEK_END);
+-    long fsize = ftell(f);
+-    fseek(f, 0, SEEK_SET);
+-    if (fsize < 22) { fprintf(stderr, "unstuff: %s is too small to be a StuffIt archive\n", archive); return 1; }
+-    uint8_t *d = malloc((size_t)fsize);
+-    if (fread(d, 1, (size_t)fsize, f) != (size_t)fsize) { fprintf(stderr, "unstuff: read error\n"); return 1; }
+-    fclose(f);
+-    size_t len = (size_t)fsize;
+-
+-    /* Skip a MacBinary wrapper if present */
+-    if (len > 128 + 22 && d[0] == 0 && d[1] >= 1 && d[1] <= 63 && d[74] == 0 && d[82] == 0 &&
+-        (memcmp(d + 128, "SIT!", 4) == 0 || memcmp(d + 128, "StuffIt (c)", 11) == 0)) {
+-        uint32_t dflen = be32(d + 83);
+-        d += 128;
+-        len = dflen && dflen <= len - 128 ? dflen : len - 128;
+-    }
+-
+-    EntryList list = {0};
+-    const char *format;
+-    if (len >= 100 && memcmp(d, "StuffIt (c)1997-", 16) == 0 &&
+-        memcmp(d + 20, " Aladdin Systems, Inc., http://www.aladdinsys.com/StuffIt/\r\n", 60) == 0) {
+-        format = "StuffIt 5";
+-        if (parse_sit5(d, len, &list) < 0) return 1;
+-    } else if (len >= 22 && be32(d + 10) == 0x724c6175 /* "rLau" */ &&
+-               (memcmp(d, "SIT!", 4) == 0 || (d[0] == 'S' && d[1] == 'T'))) {
+-        format = "StuffIt";
+-        if (parse_classic(d, len, &list) < 0) return 1;
+-    } else if (memcmp(d, "StuffIt!", 8) == 0 || memcmp(d, "StuffIt?", 8) == 0) {
+-        fprintf(stderr, "unstuff: %s is a StuffIt X archive, which this tool does not support\n", archive);
+-        return 1;
+-    } else {
+-        fprintf(stderr, "unstuff: %s is not a StuffIt archive (BinHex .hqx files must be decoded first)\n", archive);
+-        return 1;
+-    }
+-
+-    if (!quiet) printf("%s: %s archive, %d entries\n", archive, format, list.n);
+-
+-    if (list_only) {
+-        printf("%10s %10s  %-10s %-4s %-4s  %s\n", "size", "packed", "method", "type", "crtr", "name");
+-        for (int i = 0; i < list.n; i++) {
+-            Entry *e = &list.v[i];
+-            char t[5], c[5];
+-            fourcc(e->type, t); fourcc(e->creator, c);
+-            if (e->isdir) { printf("%10s %10s  %-10s %-4s %-4s  %s/\n", "", "", "folder", "", "", e->path); continue; }
+-            printf("%10u %10u  %-10s %-4s %-4s  %s%s\n", e->data.len, e->data.complen, method_name(e->data.method), t, c,
+-                   e->path, e->data.encrypted ? "  [encrypted]" : "");
+-            if (e->rsrc.len)
+-                printf("%10u %10u  %-10s %-4s %-4s  %s (resource fork)%s\n", e->rsrc.len, e->rsrc.complen,
+-                       method_name(e->rsrc.method), t, c, e->path, e->rsrc.encrypted ? "  [encrypted]" : "");
+-        }
+-        return 0;
+-    }
+-
+-    int failures = 0;
+-    for (int i = 0; i < list.n; i++) {
+-        Entry *e = &list.v[i];
+-        char *full = path_join(outdir, e->path);
+-        if (e->isdir) {
+-            if (!quiet) printf("%s/\n", e->path);
+-            if (!test_only && mkdir_p(full) < 0) { fprintf(stderr, "unstuff: cannot create %s\n", full); failures++; }
+-            free(full);
+-            continue;
+-        }
+-        if (!quiet) printf("%s\n", e->path);
+-
+-        bool crcbad;
+-        /* data fork (always written, even when empty, so the file exists) */
+-        uint8_t *data = NULL;
+-        bool dataok = true;
+-        if (e->data.len) {
+-            data = extract_fork(d, len, &e->data, "data fork", &crcbad);
+-            if (!data) { dataok = false; failures++; }
+-            else if (crcbad) failures++;
+-        }
+-        if (!test_only && dataok) {
+-            char *slash = strrchr(full, '/');
+-            if (slash) { *slash = 0; mkdir_p(full); *slash = '/'; }
+-            if (write_file(full, data, e->data.len) < 0) failures++;
+-            else set_mtime(full, e->mdate);
+-        }
+-        free(data);
+-
+-        if (e->rsrc.len && !no_rsrc) {
+-            uint8_t *rsrc = extract_fork(d, len, &e->rsrc, "resource fork", &crcbad);
+-            if (!rsrc) failures++;
+-            else {
+-                if (crcbad) failures++;
+-                if (!test_only) {
+-                    char *rpath;
+-                    if (native_rsrc) { rpath = malloc(strlen(full) + 20); sprintf(rpath, "%s/..namedfork/rsrc", full); }
+-                    else { rpath = malloc(strlen(full) + 6); sprintf(rpath, "%s.rsrc", full); }
+-                    if (write_file(rpath, rsrc, e->rsrc.len) < 0) failures++;
+-                    else if (!native_rsrc) set_mtime(rpath, e->mdate);
+-                    free(rpath);
+-                }
+-                free(rsrc);
+-            }
+-        }
+-        free(full);
+-    }
+-
+-    if (failures) { fprintf(stderr, "unstuff: %d problem(s) encountered\n", failures); return 1; }
+-    if (!quiet) printf(test_only ? "All entries decompressed and verified.\n" : "Done.\n");
+-    return 0;
+-}

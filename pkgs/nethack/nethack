@@ -1,0 +1,8 @@
+#!/bin/sh
+# your games, scores and bones are in ~/.nethack
+D=/usr/local/lib/nethack; H=${NETHACKDIR:-$HOME/.nethack}
+if [ ! -d "$H/save" ]; then mkdir -p "$H" "$H/save"; fi
+for f in perm record logfile xlogfile; do [ -f "$H/$f" ] || : > "$H/$f"; done
+for f in $D/*; do n=`basename $f`; [ $n = nethack ] || [ -f "$H/$n" ] || ln -s $f "$H/$n"; done
+NETHACKDIR=$H; export NETHACKDIR
+exec $D/nethack "$@"

@@ -1,0 +1,111 @@
+.TH MACFILE 1 "December 2026" "mihari" "MachTen"
+.SH NAME
+macfile \- type, creator and resource fork of Mac files
+.SH SYNOPSIS
+.nf
+\fBmacfile\fP \fIfile\fP...
+\fBmacfile fix\fP \fIfile\fP...
+\fBmacfile set\fP [\fB\-t\fP \fItype\fP] [\fB\-c\fP \fIcreator\fP] [\fB\-r\fP \fIfork\fP] \fIfile\fP...
+\fBmacfile hqx\fP|\fBbin\fP [\fB\-f\fP] \fIfile\fP...
+\fBmacfile x\fP [\fB\-f\fP] [\fB\-d\fP \fIfolder\fP] \fIfile\fP...
+\fBmacfile l\fP \fIfile\fP...
+.fi
+.SH DESCRIPTION
+A file that came over scp, ftp or http has no type, no creator and no resource fork.
+In the Finder it belongs to MachTen, and opening it does nothing useful.
+.B macfile
+gives it what Mac OS needs, and packs and unpacks the formats that carry the Mac side of a file through other systems.
+.PP
+Without a command it shows type, creator, the size of the data fork and of the resource fork, the name, and what the file is.
+.SH COMMANDS
+.TP
+.B fix
+Look into the file and set type and creator to match, so a double click opens the right program.
+Knows StuffIt, BinHex, MacBinary, Compact Pro, zip, gzip, compress, bzip2 and tar (StuffIt Expander),
+Disk Copy 4.2 images, PDF (Acrobat), GIF, JPEG, PNG, TIFF, BMP and Photoshop (PictureViewer),
+QuickTime, MP3, AIFF, WAV and MIDI (QuickTime Player), and text (SimpleText).
+A file that already has a creator other than MachTen's is left alone.
+.TP
+.B set
+Set type and creator yourself, four characters each.
+.B \-r
+makes the contents of
+.I fork
+the resource fork of the file, for example one that was saved with
+.BR rfork (1).
+.TP
+.BR hqx ", " bin
+Pack both forks, type and creator into
+.IR file .hqx
+(BinHex 4.0) or
+.IR file .bin
+(MacBinary III), to send it through something that only knows plain files.
+The result has no type, so it leaves the Mac as it is.
+.TP
+.B x
+Unpack BinHex, MacBinary and StuffIt (.sit and .sea, up to StuffIt 7), also one inside the other.
+A program inside BinHex or MacBinary, a self-extracting archive for example, comes out as that program; run
+.B x
+on it once more for what is in it.
+For
+.BI ._ name\fR,
+which macOS leaves next to a file on other disks, the resource fork and type go into
+.IR name .
+.TP
+.B l
+List what
+.B x
+would unpack.
+.SH OPTIONS
+.TP
+.B \-f
+Replace files that are already there.
+.TP
+.BI \-d " folder"
+Unpack into this folder. It is made if it isn't there.
+.SH EXAMPLES
+.nf
+scp mac.sit.hqx g4:/volume/...   # then, on the Mac:
+macfile fix mac.sit.hqx
+macfile set \-t APPL \-c MOSS Navigator
+macfile set \-r Navigator.rsrc Navigator
+.fi
+.SH NOTES
+MachTen shows a file with a creator other than its own (MUMM) to Unix programs as one AppleSingle stream, header and resource fork first.
+That is how
+.BR cp ,
+.B mv
+and
+.B tar
+keep both forks, but it also means that
+.B gzip
+or
+.B grep
+don't find what they expect in a file after
+.BR fix ,
+and scp sends the header along.
+.B cat
+and the other readers from GNU coreutils here give only the data fork, so
+.B "cat file.gz | gzip \-d"
+works, and
+.B "macfile set \-t BINA \-c MUMM file"
+makes a file without a resource fork plain again.
+.PP
+On a Mac disk the type is in the disk's catalog. On a MachTen disk it is inside the file, and MachTen keeps track of it.
+.PP
+Names are written the MachTen way:
+.B %
+and two digits for characters Unix can't have, and the date of a file is kept.
+.PP
+Not supported: StuffIt X, encrypted archives, the rare StuffIt methods 5, 6 and 14, and unpacking Compact Pro.
+.B x
+says so and leaves out what it can't do.
+Forks up to 512 MB, and the whole file has to fit into memory.
+.SH EXIT STATUS
+0 if everything worked, 1 if something didn't, 2 for a wrong command line.
+.SH SEE ALSO
+.BR rfork (1),
+.BR dfork (1),
+.BR finderinfo (1)
+.SH AUTHORS
+The StuffIt decoders are from unstuff (LGPL 2.1 or later), after The Unarchiver.
