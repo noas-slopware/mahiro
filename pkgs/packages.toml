@@ -94,7 +94,7 @@ files = ["bin/zstd*", "bin/unzstd", "man/man1/zstd*"]
 version = "5.0.0-1"
 about = "The dungeon. Everybody's saves are in their own ~/.nethack"
 home = "https://www.nethack.org"
-needs = ["dash"]
+needs = ["dash", "gzip"]
 files = ["bin/nethack", "lib/nethack/*", "man/man6/nethack*"]
 [python]
 version = "3.15.3-2"
