@@ -1,0 +1,42 @@
+lib UnixLib 256265 19107870
+bss RNG 172
+# Tenon's own functions, called through the library's import glue
+glue tsleep 30b58
+glue pgsignal 31608
+glue uiomove 31668
+
+# read() and write() on a closed descriptor: error 9 (EBADF), not the descriptor's number
+9f34 809f0000 li 3,9
+9f38 38000009 b a154
+
+# select(): keep EBADF, and with no sets at all just wait
+a5d0 80960000 lwz 4,0(22)
+a5d4 2c1e0000 lha 30,160(4)
+a5d8 90640098 stw 3,152(4)
+a5dc 40820180 cmpwi 30,9
+a5e0 80760000 beq a75c
+a5e4 80030098 cmpwi 3,0
+a5e8 2c000000 li 30,0
+
+f324 7c030378 mr 3,31
+f328 901f0040 bl hangup
+
+24ff8 38600010 li 3,24
+25010 38800010 li 4,24
+25138 807e0008 b reader_opens
+251ac 801e000c b wait_writer
+251e4 801e000c b writer_opens
+2523c 801e0008 b wait_reader
+252cc 57e006f7 b fifo_eof
+
+12894 40800054 blt 128a4
+12898 2c190000 b other_minor
+9f00 7c9a2378 b tick
+
+# descriptors arriving over a unix socket: ufalloc() returns the new descriptor, this code took any
+# but number 0 for a failure and stopped the kernel
+ba14 38810038 bl 30cd8
+ba18 480252c1 lwz 2,20(1)
+ba1c 80410014 stw 3,56(1)
+ba20 2c030000 cmpwi 3,0
+ba24 41820010 bge ba34

@@ -2,11 +2,11 @@
 # What goes into which package, for pkgs/mkrepo.py. The first package whose pattern fits a file gets it (* crosses /).
 # Raise the number after the dash when a package changes and its version doesn't.
 [base]
-version = "2026.12-3"
+version = "2026.12-4"
 about = "Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries"
 home = "https://github.com/noas-slopware/machten"
 stays = true
-files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "share/locale/*", "share/X11/*"]
+files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "sbin/saner-random", "share/locale/*", "share/X11/*"]
 [mihari]
 version = "1.1-1"
 about = "This package manager"
@@ -32,7 +32,7 @@ home = "https://rsync.samba.org"
 needs = ["dropbear", "bash"]
 files = ["bin/rsync*", "man/man*/rsync*"]
 [wget]
-version = "1.25.0-1"
+version = "1.25.0-2"
 about = "Downloads, whole sites too, checks certificates"
 home = "https://www.gnu.org/software/wget/"
 needs = ["base"]
@@ -97,7 +97,7 @@ home = "https://www.nethack.org"
 needs = ["dash", "gzip"]
 files = ["bin/nethack", "lib/nethack/*", "man/man6/nethack*"]
 [python]
-version = "3.15.3-2"
+version = "3.15.3-3"
 about = "Python with sqlite3, no threads"
 home = "https://www.python.org"
 needs = ["base"]
@@ -116,19 +116,19 @@ home = "https://sourceware.org/binutils/"
 files = ["bin/addr2line", "bin/ar", "bin/as", "bin/c++filt", "bin/elfedit", "bin/ld*", "bin/nm", "bin/objcopy", "bin/objdump", "bin/ranlib", "bin/readelf", "bin/size", "bin/strings", "bin/strip", "powerpc-apple-machten4/bin/*", "man/man1/addr2line*", "man/man1/ar.1", "man/man1/as.1", "man/man1/c++filt*", "man/man1/dlltool*", "man/man1/elfedit*", "man/man1/ld.1", "man/man1/nm.1", "man/man1/objcopy*", "man/man1/objdump*", "man/man1/ranlib*", "man/man1/readelf*", "man/man1/size*", "man/man1/strings*", "man/man1/strip*", "man/man1/wind*", "lib/libbfd*", "lib/libopcodes*", "lib/libctf*", "lib/libsframe*", "lib/bfd-plugins/*", "include/ansidecl.h", "include/bfd*.h", "include/ctf*.h", "include/diagnostics.h", "include/dis-asm.h", "include/sframe*.h", "include/symcat.h", "include/plugin-api.h", "lib/ldscripts/*", "info/as.info*", "info/binutils*", "info/ctf-spec*", "info/ld.info*", "info/ldint*", "info/sframe*", "powerpc-apple-machten4/*"]
 [openssl]
 system = true
-version = "3.5.10-1"
+version = "3.5.10-2"
 about = "TLS and crypto: the openssl program and libraries"
 home = "https://www.openssl.org"
 needs = ["base"]
 files = ["bin/openssl", "bin/c_rehash", "include/openssl/*", "lib/libssl*", "lib/libcrypto*", "etc/ssl/*"]
 [git]
-version = "2.56.1-2"
+version = "2.56.1-3"
 about = "Version control, over ssh and https"
 home = "https://git-scm.com"
 needs = ["base", "dash", "dropbear"]
 files = ["bin/git*", "bin/scalar", "libexec/git-core/*", "share/git-core/*", "share/gitweb/*", "etc/gitconfig", "man/man*/git*", "man/man*/scalar*", "share/perl5/*"]
 [curl]
-version = "8.24.0-2"
+version = "8.24.0-3"
 about = "Downloads, checks certificates"
 home = "https://curl.se"
 needs = ["dash", "base"]
@@ -140,13 +140,13 @@ home = "http://www.floodgap.com/retrotech/machten/mosaic/"
 needs = ["base", "curl"]
 files = ["bin/Mosaic", "share/app-defaults/Mosaic*", "man/man1/[Mm]osaic*", "share/mosaic/*"]
 [lynx]
-version = "2.9.3-1"
+version = "2.9.3-2"
 about = "Web browser for the terminal"
 home = "https://lynx.invisible-island.net"
 needs = ["base"]
 files = ["bin/lynx", "etc/lynx*", "man/man1/lynx*", "share/lynx*"]
 [carl]
-version = "2.2-1"
+version = "2.2-2"
 about = "Tiny TLS downloader from Crypto Ancienne (doesn't check certificates)"
 home = "https://github.com/classilla/cryanc"
 files = ["bin/carl"]
@@ -157,7 +157,7 @@ home = "https://httpi.floodgap.com"
 needs = ["perl"]
 files = ["share/httpi/*"]
 [dropbear]
-version = "2026.95-2"
+version = "2026.95-3"
 about = "ssh server and client, scp and sftp server"
 home = "https://matt.ucc.asn.au/dropbear/dropbear.html"
 needs = ["base"]

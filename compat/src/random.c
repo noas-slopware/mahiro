@@ -1,7 +1,8 @@
 /* arc4random for a system without a random device. The strength comes from the secret seed
  * file the SSH port already uses: first made on a machine with a real random source, read
  * and replaced by every run before any output. No seed means no random numbers: abort (getentropy: EIO).
- * root uses the SSH server's file, everybody else ~/.saner-seed (kit/newseed makes one). */
+ * root uses the SSH server's file, everybody else ~/.saner-seed (kit/newseed makes one).
+ * With our kernel fixes there is a real /dev/urandom, which got that seed at the start: then only that is used. */
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -46,9 +47,18 @@ void mt_sha256(const void *p, size_t n, unsigned char *o) { S s; init(&s); add(&
 static unsigned char key[32]; static uint32_t ctr; static pid_t who;
 static const char *why;
 static int die(const char *m) { why = m; return -1; }
+/* does the running kernel have the fixes? read() on a closed descriptor gives the wrong error without them */
+int mt_devrandom_kernel(void) { char c; int e = errno, fd = getdtablesize() - 1, r; while (fd > 2 && fcntl(fd, F_GETFD, 0) >= 0) fd--; r = read(fd, &c, 1) < 0 && errno == EBADF; errno = e; return r; }
+int mt_devrandom(void *p, size_t n) {
+	struct stat st; int fd, r;
+	if (stat("/dev/urandom", &st) || !S_ISCHR(st.st_mode) || st.st_rdev != makedev(1, 4) || !mt_devrandom_kernel()) return -1;
+	if ((fd = open("/dev/urandom", O_RDONLY)) < 0) return -1;
+	r = read(fd, p, n); close(fd); return r == (int)n ? 0 : -1;
+}
 static int seed(void) {
 	struct { unsigned char seed[32]; uint32_t tb[256]; struct rusage ru; struct timeval tv; pid_t pid; } m;
 	struct stat st; unsigned char pool[32], next[41]; char tmp[1120]; int fd, i;
+	if (!mt_devrandom(key, 32)) { ctr = 0; who = getpid(); return 0; }
 	if (geteuid()) {
 		struct passwd *pw = getpwuid(geteuid());
 		if (!pw) { strcpy(SEED, "(no such user)"); return die("can't use"); }

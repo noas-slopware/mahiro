@@ -1,0 +1,24 @@
+lib MachLib 99257 7419208
+# f31 came back from the wrong place after every signal handler
+11710 cbe3001f lfd 31,300(3)
+
+# Taking the processor away from a program that never gives it back. MachTen can do that, but only if the
+# application's name ends in ".preempt", and then it lost registers. Now all of them are kept on the
+# program's own stack (MachLib.s).
+117b8 806203d0 b preempted
+# note where the program was only when it is really stopped there, not when a check says no afterwards
+11784 90a40014 nop
+1178c 90a4002c nop
+11794 90a40030 nop
+117a4 80a40000 b stop_here
+# is the program within reach of a branch from its stack, not: is its stack within reach of a branch from here
+10770 480006f1 bl near
+# into the program without rewriting a branch
+11828 808203dc b leave
+# find the registers of the interrupted program on Mac OS 8.6 and later as well
+11720 38a30200 addi 5,3,768
+11738 28040064 b newer
+# no code is rewritten any more, so it doesn't have to be writable (with some memory settings it can't be made so)
+10ccc 48001221 li 3,0
+# a child that computes right after fork was taken for the kernel and never interrupted
+11b3c 7c010378 b born

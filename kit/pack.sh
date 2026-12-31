@@ -2,7 +2,7 @@
 # pack.sh: cut the packages, and put what goes to the Mac in $W/dist (copy that folder over, then run "sh setup" in it as root)
 cd "$(dirname "$0")" || exit 1; W=${MT_WORK:-$HOME/.cache/g4-machten}; D=$W/dist; U=$W/stage/usr; S=$U/local; R=$W/repo
 mkdir -p "$D/packages" "$S/sbin" "$S/etc" "$S/share/doc/saner"
-../toolchain/mtcc -O2 -w newseed.c -o "$S/sbin/newseed" && cp ../tenon-fixes/fix-* "$S/sbin/" && chmod 755 "$S"/sbin/fix-* || exit 1
+../toolchain/mtcc -O2 -w newseed.c -o "$S/sbin/newseed" && ../toolchain/mtcc -O2 -w saner-random.c -o "$S/sbin/saner-random" && cp ../tenon-fixes/fix-* "$S/sbin/" && chmod 755 "$S"/sbin/fix-* || exit 1
 cp home/saner.csh home/saner.sh home/light.sed home/xinitrc.sed home/Xresources.light home/Xmodmap "$S/etc/"; cp ../README.md "$S/share/doc/saner/README"
 cp ../pkgman/mihari "$S/bin/mihari"; chmod 755 "$S/bin/mihari"
 # Tenon's /bin/sh doesn't know ${0##*/}, so scripts run with dash. And egrep and fgrep don't need to complain

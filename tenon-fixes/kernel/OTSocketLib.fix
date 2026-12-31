@@ -1,0 +1,9 @@
+lib OTSocketLib 67819 4853585
+# sendmsg() put the control data into an mbuf of the wrong type
+4b14 38c0000c li 6,14
+# and freed it a second time after sosend() had taken it
+4bd4 80010038 b 4bec
+6fbc 4e800020 b appendcontrol
+152c a81f0010 b unasked
+1504 4800cf45 bl take_it
+1508 80410014 nop

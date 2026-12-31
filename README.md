@@ -24,7 +24,8 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 | `sh setup user NAME` | another user gets the settings too |
 | `sh setup net` | fix Tenon's OTSocketLib, see below |
 | `sh setup libc` | fix Tenon's libc, which can freeze the Mac, see below |
-| `sh setup net undo`, `sh setup libc undo` | put Tenon's own back |
+| `sh setup kernel` | fix four parts of Tenon's kernel and get a real `/dev/random`, see below |
+| `sh setup net undo`, `sh setup libc undo`, `sh setup kernel undo` | put Tenon's own back |
 
 **Where things go**, the same way Floodgap does it:
 
@@ -111,7 +112,7 @@ And what there isn't:
 | | |
 |---|---|
 | OpenSSH | Dropbear does its job, only `sftp-server` is from OpenSSH |
-| egd, prngd | not needed, the programs keep a secret of their own (`/etc/dropbear/seed`) |
+| egd, prngd | not needed: `sh setup kernel` adds `/dev/random`, and without it the programs keep a secret of their own (`/etc/dropbear/seed`) |
 | HTTPi | comes with its own configure script (`/usr/local/share/httpi`), nothing is switched on for you |
 | SOCKS5, Arena, busybox | not done |
 | Python threads, tkinter | MachTen has no threads worth the name, tkinter is not done |
@@ -139,11 +140,12 @@ A StuffIt or BinHex file that came over scp or ftp is only bytes: no type, no cr
 - Start X from the console window (Cmd-T). `startX` over ssh hangs the Mac, with or without this kit.
 
 ## What Tenon got wrong in OTSocketLib
-All three are fixed by `tenon-fixes/fix-otsocketlib`, which patches your own copy. Only the change is in here, not Tenon's code.
+All four are fixed by `tenon-fixes/fix-otsocketlib`, which patches your own copy. Only the change is in here, not Tenon's code.
 
 1. **Lost bytes.** `soreceive` takes data off the receive queue without holding off the network side (BSD does that with `splnet`). Data arriving at the wrong moment is dropped. ssh notices, plain ftp and http don't.
 2. **Uploads that stop for good.** If the "data arrived" event comes while the process is inside `OTRcv`, the handler's own `OTRcv` fails, the event is gone and nobody reads again.
 3. **Lost connections.** When several callers wait, a new socket gets the last one on the list, but the first is the one taken off. So the same caller is accepted again and again, Mac OS says "bad sequence", and the rest hang. The loop that fills the list also wrote them all into one slot. In a test with 100 connections in bursts of 5, Tenon's library lost 64 and the fixed one none.
+4. **Descriptors sent over a socket** (`SCM_RIGHTS`). `sbappendcontrol` is an empty function, `sendmsg` labels the data as something the receiver doesn't look for, and then frees it twice. The descriptor and the bytes sent with it are gone, and the receiver waits forever. The part in the kernel that takes such a descriptor in has never worked either, so this needs `sh setup kernel` as well. With `net` alone the receiver gets an error.
 
 ## What Tenon got wrong in libc
 `malloc` takes everything over 128 KB straight from the system, and `free` gives it back there at once. After a `fork` both processes have the same addresses. When both free such a block, it is given back twice, and in between the system may have handed it to a program that is just starting. That program finds its libc full of zeros, jumps to address 0, and the whole Mac stands still.
@@ -152,7 +154,30 @@ It takes one program that does this and another one starting at the wrong moment
 
 `tenon-fixes/fix-libc` patches your own copy: `fork` turns the big blocks off for both sides, and one from before it becomes ordinary heap when it's freed. Programs that never fork work as before. The rsync in here is safe without the fix as well, but anything else that forks isn't, Tenon's own programs included.
 
-Both fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's file on the Mac disk as `MachTen_Folder:old libc-yp`. If MachTen ever doesn't start, drag it back into `Tenon Application Libraries` as `libc-yp`.
+The fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's file on the Mac disk as `MachTen_Folder:old libc-yp`. If MachTen ever doesn't start, drag it back into `Tenon Application Libraries` as `libc-yp`.
+
+## What Tenon got wrong in the kernel
+`sh setup kernel` patches your own copies of `UnixLib`, `UnixServLib`, `MachLib` and `FFSLib`. The sources are in `tenon-fixes/kernel`, `tenon-fixes/fix-kernel` is the script made from them. `test.c` next to them has about a hundred checks.
+
+- **Creating something in a directory that is already removed** froze the whole Mac: an endless loop in the kernel. `mkdir x; cd x; rmdir ../x; touch y` was enough. Now it's an error, the way it should be.
+- **Old disk contents in new files.** Make a file on the Mac disk longer without writing all of it, and the gap had whatever was on the disk there before, deleted files included. Now it has zeros.
+- **Floating point register 31** came back wrong after every signal handler.
+- **`select`** with a closed descriptor slept forever instead of saying so, and with no descriptors at all it returned garbage at once.
+- **Named pipes** slept forever if the other side came and went quickly, if you read again after the end, and said "end" with data still in them.
+- **Hanging up** a terminal only told the shell. Now the job in the foreground gets SIGHUP too.
+- **Closed descriptors** gave made-up error numbers: `read(200, ...)` failed with error 200, and `read(0, ...)` with stdin closed failed with error 0.
+- **A program that only computes** and never makes a system call froze the whole Mac until it was done, so an endless loop froze it for good. MachTen can take the processor away from such a program, but that is off, and where it was on it lost registers and didn't know the stack of Mac OS 9. It works now, see below for how to switch it on.
+- **Passing descriptors** over a socket (`SCM_RIGHTS`) ended in a kernel panic, once OTSocketLib was fixed enough to get that far.
+- There is a **`/dev/random`** and a `/dev/urandom` (the same thing), and a `/dev/zero`. ChaCha20 in the kernel, stirred with the clock at every read and write. The seed comes from `/etc/dropbear/seed` at every start, which is replaced first. `saner-random` in `/etc/rc` does that. The programs here use it if it's there. Then other users don't need a seed of their own either.
+
+**Switching it on:** MachTen takes turns with computing programs only if the name of the application ends in `.preempt`. The one in `MachTen_Folder` is just an alias, the real one is with the libraries:
+
+	cd "/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries"
+	mv MachTen MachTen.preempt
+
+`mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again.
+
+If MachTen ever doesn't start, the old ones are in `MachTen_Folder` as `old UnixLib` and so on. They go back into `Tenon Kernel Libraries`, without the `old`.
 
 ## Things that freeze the whole Mac
 There is no memory protection between MachTen and Mac OS.
@@ -161,6 +186,7 @@ There is no memory protection between MachTen and Mac OS.
 - A program that arrived incomplete. Compare checksums before running it, and replace files under a new name.
 - Running out of stack. Give programs a bigger one (`-Wl,--stack,N`). This GCC looks at the biggest function and asks for more by itself.
 - `lwarx` and `stwcx.` on an address that is not a multiple of 4, which MachTen's 2-byte struct packing makes easy. This GCC's atomics avoid it.
+- A program that computes for a long time without a system call, see above. `sh setup kernel` and the ending `.preempt` fix it.
 - Writing through a null pointer, for example MachTen's own `realpath(x, NULL)`.
 
 ## Odd things in MachTen
@@ -169,17 +195,17 @@ There is no memory protection between MachTen and Mac OS.
 - Setting SO_KEEPALIVE before `connect`, or an address longer than 16 bytes, breaks `connect`. `compat/` handles both.
 - A program with more than about 5 MB of variables doesn't start ("I/O error"). Mac OS puts them into MachTen's own application heap, and everything that runs shares it. Programs made with this GCC don't have that limit: `mtpef` packs big data behind the code, and the program moves it into ordinary memory when it starts.
 - Tenon's `scanf` writes 4 bytes for `%llu` and `%zu` and doesn't know `%hhd`, its `strtod` doesn't know `inf`, `nan` or `0x1p4`, and its `printf` is just as old. `compat/` has new ones, so programs made with this GCC have them.
-- Named pipes can hang. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works, and it ends the ones nobody reads. Only `exec cmd <(...)` and `cmd <(...) &` can leave one behind, because no shell stays around to clean up. Ordinary pipes are fine.
+- Named pipes can hang without `sh setup kernel`. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works, and it ends the ones nobody reads. Only `exec cmd <(...)` and `cmd <(...) &` can leave one behind, because no shell stays around to clean up. Ordinary pipes are fine.
 - The type of a new file is in memory first and doesn't always get to the disk, so a file can be typeless a few seconds later. These `cp`, `mv`, `install`, `tar`, `rsync` and `macfile` set it once more after closing the file.
 - `utimes` and `touch` do nothing on a Mac disk. `compat/` has one that works.
 - Renaming a Mac file on MachTen's own disk sets its date to now, because the name is also inside the file. `compat/` puts the date back.
 - A Mac file that is open can be moved, but not replaced: `mv` over it leaves 178 bytes. And MachTen opens the file `libc-yp` for every program it starts, so without it not even `ls` runs.
 - `openpty` hands out the same terminal every time a program calls it, and takes it away from whoever has it. With Tenon's a second window in `screen` ended the first. `compat/` has one that works.
-- A file descriptor sent over a socket (`SCM_RIGHTS`) gets lost, and the first 228 bytes of the message with it.
-- When a connection drops, only the shell gets SIGHUP. What runs in it reads the end of the file and has to stop by itself.
+- When a connection drops, only the shell gets SIGHUP. What runs in it reads the end of the file and has to stop by itself. `sh setup kernel` fixes it.
 - `//` is the Mac disk. A program that turns `//` into `/` looks in the wrong place.
 - MachTen changes processes in system calls. A signal that comes between checking a flag and `select` is the normal case here, and `select` then sleeps to the end.
-- `rlim_t` is a 32-bit long. There is no `/dev/zero`.
+- `setitimer(ITIMER_VIRTUAL)` never fires. `ITIMER_REAL` does.
+- `rlim_t` is a 32-bit long. `/dev/zero` comes with `sh setup kernel`.
 - "I/O error" when starting a program is the loader: `dmesg` says why.
 
 ## Building it yourself
@@ -189,6 +215,7 @@ Everything is cross-built on Linux. You need gcc, make, bison, flex, texinfo, rs
 	kit/pack.sh		cut the packages and make the kit in $MT_WORK/dist
 
 - `toolchain/` the GCC 16.1 and binutils patches (on top of [Retro68](https://github.com/autc04/Retro68)'s), and `mtpef`, which turns XCOFF into MachTen's programs
+- `tenon-fixes/` the fixes for Tenon's libraries. The kernel's are C and assembly in `tenon-fixes/kernel`, and `build.py` there puts them into `fix-kernel` and `fix-otsocketlib`
 - `compat/` what programs expect and MachTen's libc lacks, partly from musl
 - `pkgs/` one build script per package, and `packages.toml`, which file belongs to which
 - `pkgman/` mihari

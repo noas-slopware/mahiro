@@ -7,6 +7,8 @@
 #	sh setup net undo		put Tenon's own OTSocketLib back
 #	sh setup libc			fix Tenon's libc: memory given back twice after a fork, which freezes the Mac
 #	sh setup libc undo		put Tenon's own libc back
+#	sh setup kernel			fix four parts of Tenon's kernel: freezes, hangs, wrong data; adds /dev/random
+#	sh setup kernel undo		put Tenon's own ones back
 # The programs go to /usr/local, which gets a disk of its own: the file "MachTen 4.1.4:LOCAL_FFS". What was in /usr/local before is
 # copied there, and the old folder stays as it was underneath. perl, make, openssl and zlib go to /usr, the originals are kept.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
@@ -47,7 +49,13 @@ home() {
 
 # a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved but not replaced. So the new one is written
 # and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME", and the new one moves in
-lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; esac; }
+lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; *) N=$1; LIB="$TL/Tenon Kernel Libraries/$N" ;; esac; }
+KERNEL="FFSLib MachLib UnixServLib UnixLib"
+# Tenon's kernel runs wild when these are read, so they have to be gone before it comes back
+norandom() {
+	rm -f /dev/random /dev/urandom /dev/zero
+	fgrep saner-random /etc/rc >/dev/null && { fgrep -v saner-random /etc/rc > /etc/rc.new && cat /etc/rc.new > /etc/rc; rm -f /etc/rc.new "$B/rc"; }
+}
 # the same but for 528 to 767, the part of the resource fork where Mac OS keeps notes of its own
 same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && cmp -l "$1" "$2" | awk '$1 < 529 || $1 > 768 {bad = 1} END {exit bad}'; }
 swap() {  # name and mode are part of what a Mac file reads as, so the new one has them from the start
@@ -67,22 +75,39 @@ libback() {
 }
 
 case $1 in
-net|libc)
-	B=/home/root/before-saner2; lib $1
-	if [ "$2" = undo ]; then libback $1 || die "it is not changed"; exit 0; fi
-	X=$O/sbin/fix-otsocketlib; [ $1 = libc ] && X=$O/sbin/fix-libc
+net|libc|kernel)
+	B=/home/root/before-saner2; L=$1; [ $1 = kernel ] && L=$KERNEL
+	R=$O/sbin/saner-random
+	if [ "$2" = undo ]; then
+		[ $1 = kernel ] && norandom
+		n=; for l in $L; do libback $l && n=1; done; [ $n ] || die "it is not changed"; exit 0
+	fi
+	case $1 in net) X=$O/sbin/fix-otsocketlib ;; libc) X=$O/sbin/fix-libc ;; kernel) X=$O/sbin/fix-kernel ;; esac
 	[ -x $X ] || die "run plain setup first"
+	[ $1 = kernel ] && { $R -t || die "this processor has no time base register, the kernel fixes need one"; }
 	[ -d "$B" ] || mkdir "$B" || exit 1
-	[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original"
-	$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
-	swap "$B/fixed" || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $1; rm -f "$B/fixed"; exit 1; }
-	rm "$B/fixed"; sync; echo "done. It counts from the next start of MachTen. To go back: sh setup $1 undo"; exit 0 ;;
+	for l in $L; do
+		lib $l
+		[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original $N"
+		$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
+		if same "$B/fixed" "$LIB"; then echo "$N has these fixes already"; rm "$B/fixed"; continue; fi
+		swap "$B/fixed" || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $l; rm -f "$B/fixed"; exit 1; }
+		rm "$B/fixed"
+	done
+	# /dev/random and the like: made at every start, if the kernel that is running has them
+	[ $1 != kernel ] || fgrep saner-random /etc/rc >/dev/null || {
+		keep rc /etc/rc
+		awk '/^# Make sure boot volume is mounted/ {print "[ -x /usr/local/sbin/saner-random ] && /usr/local/sbin/saner-random\n"} {print}' /etc/rc > /etc/rc.new
+		[ `fgrep -c saner-random /etc/rc.new` = 1 ] && cat /etc/rc.new > /etc/rc || echo "could not add saner-random to /etc/rc: there will be no /dev/random"
+		rm -f /etc/rc.new
+	}
+	sync; echo "done. It counts from the next start of MachTen. To go back: sh setup $1 undo"; exit 0 ;;
 undo)
 	U=${2:-root}; H=/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
 	[ -d "$B" ] || die "nothing to undo in $H"
 	if [ $U = root ]; then
 		if [ -f "$O/bin/mihari" ]; then $M -y --anyway remove `cd $O/var/pkg && for i in perl make openssl zlib; do [ -f $i.json ] && echo $i; done` || die "could not put Tenon's perl, make and zlib back"; fi
-		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; libback net; libback libc
+		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; norandom; for l in net libc $KERNEL; do libback $l; done
 	else rm -f "$H/.saner-seed"; fi
 	for f in $FILES; do back $f "$H/.$f"; done
 	rm -r "$B"; [ $U = root ] || { sync; echo done; exit 0; }
@@ -97,7 +122,7 @@ user)
 	home "$H"; for f in $FILES; do [ -f "$H/.$f" ] && chown "$2" "$H/.$f"; done; chown -R "$2" "$H/before-saner2"
 	sync; echo "done, $2 has the new settings at the next login"; exit 0 ;;
 '') ;;
-*) die "setup, setup undo, setup user NAME, setup undo NAME, setup net, setup libc, or those two with undo" ;;
+*) die "setup, setup undo, setup user NAME, setup undo NAME, setup net, setup libc, setup kernel, or those three with undo" ;;
 esac
 
 for f in start.tgz start.sum packages.sum list; do [ -f "$K/$f" ] || die "$f is missing next to setup"; done

@@ -1,0 +1,4 @@
+lib FFSLib 69232 5097710
+# creating something in a directory that is already removed: an error that namei() can't take for
+# "this name is free" (its low half is 2, ENOENT). Before: an endless loop in the kernel
+5288 a81c003a b gone

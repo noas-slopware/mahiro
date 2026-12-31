@@ -1,0 +1,10 @@
+lib UnixServLib 109695 8070955
+glue PBSetFPosSync 15bbc
+glue PBSetEOFSync 15a9c
+glue PBWriteSync 15a84
+zeros ZEROS 8192
+
+# a bad descriptor is error 9 (EBADF), not 23 (too many open files)
+16a8 38000017 li 0,9
+d6c8 480083d5 bl set_end
+d6cc 80410014 nop
