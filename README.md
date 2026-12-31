@@ -11,7 +11,7 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 
 		head -c 32 /dev/urandom > dist/seed
 
-2. Bring the folder over in binary mode, and run this in it, in MachTen, as root:
+2. Bring the folder over in binary mode (if the upload stops halfway, start it again: that's Tenon's bug, `sh setup net` fixes it for next time), and run this in it, in MachTen, as root:
 
 		sh setup
 
@@ -47,7 +47,7 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 ## What there is
 | | version | | |
 |---|---|---|---|
-| `base` | 2026.12-1 |  | Settings, UTF-8 locales, CA certificates, network fix |
+| `base` | 2026.12-2 |  | Settings, UTF-8 locales, CA certificates, network fix |
 | `bash` | 5.3.20 |  | GNU shell |
 | `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
 | `bzip2` | 1.0.8 |  | bzip2 |
