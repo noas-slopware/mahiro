@@ -6,7 +6,9 @@ sed -i 's|^extern char \*tparm();|extern char *tparm(const char *, ...);|' win/t
 D=$PREFIX/lib/nethack
 # BSD instead of SYSV, and nothing of the game's own in the shared folder: the script below gives everybody a playground
 sed -i -e 's,^/\* #define BSD 1 \*/.*,#define BSD 1,' -e '/^#define SYSV /d' -e '/^#define SVR4 /d' -e '/^#define NETWORK /d' -e '/^#define mem[a-z]*(.*bcopy\|^#define mem[a-z]*(.*bcmp\|^#define str[r]*chr r*index/d' -e 's,^/\* #define TIMED_DELAY \*/.*,#define TIMED_DELAY,' -e 's,/usr/ucb/Mail,/usr/bin/mail,' include/unixconf.h
-sed -i -e "s,^#define SYSCF_FILE \"sysconf\",#define SYSCF_FILE \"$D/sysconf\"," -e 's,^#define COMPRESS "/usr/bin/compress",#define COMPRESS "/usr/bin/compress",' include/config.h
+sed -i -e "s,^#define SYSCF_FILE \"sysconf\",#define SYSCF_FILE \"$D/sysconf\"," -e '/^#define COMPRESS /d' -e '/^#define COMPRESS_EXTENSION /d' include/config.h  # Tenon's compress asks "overwrite /dev/stdout?"
+# When a connection drops, MachTen sends a hangup to the shell only. The game just reads the end of the file, takes it for Escape and asks again for ever
+sed -i 's,iflags.term_gone = 1;,iflags.term_gone = 1; if (!program_state.done_hup) hangup(0);,' win/tty/wintty.c
 H=$PWD/zhost; mkdir zhost && cp -r [!z]* zhost/ || exit 1  # src unpacks afresh, so this is always new
 (unset CC CXX AR RANLIB NM LD STRIP CFLAGS CPPFLAGS LDFLAGS CONFIG_SITE; cd $H && sed -i -e 's,^#define BSD 1,#define SYSV,' include/unixconf.h && cd sys/unix && sh setup.sh hints/linux-minimal && cd ../.. && make WINTTYLIB=-lncursesw > host.log 2>&1) || { tail $H/host.log; exit 1; }
 cp $H/include/nhlua.h include/; (cd $H/include && for f in *; do [ -e "$OLDPWD/include/$f" ] || cp "$f" "$OLDPWD/include/"; done)

@@ -6,6 +6,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+int rename(const char *, const char *) __asm__("mt_rename");  /* theirs changes the date of a Mac file */
 /* The whole printf and scanf families come from libmtcompat: C99 formats, %lld, %zu */
 int asprintf(char **, const char *, ...); int vasprintf(char **, const char *, va_list);
 ssize_t getline(char **, size_t *, FILE *); ssize_t getdelim(char **, size_t *, int, FILE *);

@@ -6,7 +6,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int openpty(int *, int *, char *, struct termios *, struct winsize *), login_tty(int); pid_t forkpty(int *, char *, struct termios *, struct winsize *);
+/* theirs hands out the same terminal twice */
+int openpty(int *, int *, char *, struct termios *, struct winsize *) __asm__("mt_openpty"); int login_tty(int);
+pid_t forkpty(int *, char *, struct termios *, struct winsize *) __asm__("mt_forkpty");
 #ifdef __cplusplus
 }
 #endif

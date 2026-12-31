@@ -23,6 +23,7 @@ r('main.c', ('	raise_fd_limit();\n\n#ifdef HAVE_SIGACTION', '	{ extern unsigned 
 open('mactype.h', 'w').write(open(sys.argv[1]).read())
 r('fileio.c', ('int write_file(int f, int use_seek, OFF_T offset, const char *buf, int len)\n{\n\tint ret = 0;\n', '#include "mactype.h"\nstatic int mac_typed; static unsigned char mac_info[16];\nvoid mac_finish(const char *file) { if (mac_typed) mactype(file, mac_info, 0); }\nint write_file(int f, int use_seek, OFF_T offset, const char *buf, int len)\n{\n\tint ret = 0;\n\tif (offset == 0) mac_typed = mactype_of(buf, len, mac_info);\n'),
  ('\t\tif (sparse_files > 0) {\n\t\t\t/* write_sparse', '\t\tif (sparse_files > 0 && !mac_typed) {\n\t\t\t/* write_sparse'))
+r('receiver.c', ('\t\t\t\tgoto report_write_error;\n\t\t} else if (flush_write_file(fd) < 0) {', '\t\t\t\tgoto report_write_error;\n\t\t}\n\t\tif (flush_write_file(fd) < 0) {'))
 r('rsync.c', ('int finish_transfer(', 'extern void mac_finish(const char *);\nint finish_transfer('), ('\toperator_path_resolve = 1;\n\tret = set_file_attrs(fnametmp, file, NULL, fnamecmp, attr_flags);', '\tif (!dry_run && file->len32) mac_finish(fnametmp);\n\toperator_path_resolve = 1;\n\tret = set_file_attrs(fnametmp, file, NULL, fnamecmp, attr_flags);'),
  ('  do_set_file_attrs:\n', '  do_set_file_attrs:\n\tif (!dry_run && file->len32) mac_finish(fnametmp);\n'))
 P

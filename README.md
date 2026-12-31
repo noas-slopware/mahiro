@@ -50,7 +50,7 @@ Packages come from this repository's [release](https://github.com/noas-slopware/
 ## What there is
 | | version | | |
 |---|---|---|---|
-| `base` | 2026.12-3 |  | Settings, UTF-8 locales, CA certificates, network fix |
+| `base` | 2026.12-3 |  | Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries |
 | `bash` | 5.3.20 |  | GNU shell |
 | `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
 | `bison` | 3.8.2 |  | Makes parsers |
@@ -172,7 +172,11 @@ There is no memory protection between MachTen and Mac OS.
 - Named pipes can hang. A process waiting in `open` for the other side goes back to sleep if that side has already written and left, and a `read` interrupted by a signal forgets that the pipe has ended. This bash gets around both, so `while read x; do ...; done < <(cmd)` works, and it ends the ones nobody reads. Only `exec cmd <(...)` and `cmd <(...) &` can leave one behind, because no shell stays around to clean up. Ordinary pipes are fine.
 - The type of a new file is in memory first and doesn't always get to the disk, so a file can be typeless a few seconds later. These `cp`, `mv`, `install`, `tar`, `rsync` and `macfile` set it once more after closing the file.
 - `utimes` and `touch` do nothing on a Mac disk. `compat/` has one that works.
+- Renaming a Mac file on MachTen's own disk sets its date to now, because the name is also inside the file. `compat/` puts the date back.
 - A Mac file that is open can be moved, but not replaced: `mv` over it leaves 178 bytes. And MachTen opens the file `libc-yp` for every program it starts, so without it not even `ls` runs.
+- `openpty` hands out the same terminal every time a program calls it, and takes it away from whoever has it. With Tenon's a second window in `screen` ended the first. `compat/` has one that works.
+- A file descriptor sent over a socket (`SCM_RIGHTS`) gets lost, and the first 228 bytes of the message with it.
+- When a connection drops, only the shell gets SIGHUP. What runs in it reads the end of the file and has to stop by itself.
 - `//` is the Mac disk. A program that turns `//` into `/` looks in the wrong place.
 - MachTen changes processes in system calls. A signal that comes between checking a flag and `select` is the normal case here, and `select` then sleeps to the end.
 - `rlim_t` is a 32-bit long. There is no `/dev/zero`.

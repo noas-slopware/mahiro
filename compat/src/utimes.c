@@ -2,9 +2,11 @@
    after that Tenon's own utimes makes the kernel read the date from the disk again, or it would put its old one back later. */
 #define utimes(a, b) utimes_decl(a, b)
 #define utime(a, b) utime_decl(a, b)
+#include <errno.h>
 #include <string.h>
 #include <time.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/mac_stat.h>
 #include <utime.h>
@@ -44,4 +46,17 @@ int mt_utime(const char *f, const struct utimbuf *t)
 	struct timeval v[2] = {{0}};
 	if (t) { v[0].tv_sec = t->actime; v[1].tv_sec = t->modtime; }
 	return mt_utimes(f, t ? v : 0);
+}
+
+/* A Mac file on MachTen's own disk has its name inside, so rename writes to it and the date becomes now. */
+extern int r_rename(const char *, const char *) __asm__("rename");
+int mt_rename(const char *from, const char *to)
+{
+	struct stat s, t; int e = errno, k = !lstat(from, &s) && S_ISREG(s.st_mode);
+	if (r_rename(from, to)) return -1;
+	if (k && !lstat(to, &t) && t.st_ino == s.st_ino && t.st_mtime != s.st_mtime) {
+		struct timeval v[2] = {{ s.st_atime, 0 }, { s.st_mtime, 0 }};
+		mt_utimes(to, v);
+	}
+	errno = e; return 0;
 }
