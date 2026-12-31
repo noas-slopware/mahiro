@@ -54,7 +54,7 @@ about = "Folders as a tree"
 home = "https://gitlab.com/OldManProgrammer/unix-tree"
 files = ["bin/tree", "man/man1/tree*"]
 [jq]
-version = "1.8.2-1"
+version = "1.8.2-2"
 about = "Takes JSON apart on the command line"
 home = "https://jqlang.org"
 files = ["bin/jq", "include/jq.h", "include/jv.h", "include/onig*", "lib/libjq*", "lib/libonig*", "man/man1/jq*", "share/doc/jq/*"]
@@ -69,7 +69,7 @@ about = "Small scripting language"
 home = "https://www.lua.org"
 files = ["bin/lua", "bin/luac", "include/lua*.h", "include/lauxlib.h", "include/lualib.h", "include/lua.hpp", "lib/liblua*", "man/man1/lua*"]
 [m4]
-version = "1.4.21-1"
+version = "1.4.21-2"
 about = "GNU m4, bison and flex use it"
 home = "https://www.gnu.org/software/m4/"
 files = ["bin/m4", "man/man1/m4*", "info/m4*"]
@@ -104,7 +104,7 @@ needs = ["base"]
 stays = true
 files = ["bin/python*", "lib/python3.15/*", "man/man1/python*"]
 [gcc]
-version = "16.1.0-2"
+version = "16.1.0-3"
 about = "C and C++ compiler that runs on the Mac (C23, C++26)"
 home = "https://gcc.gnu.org"
 needs = ["binutils"]
@@ -186,7 +186,7 @@ home = "https://www.vim.org"
 needs = ["dash"]
 files = ["bin/vim*", "bin/ex", "bin/view", "bin/rview", "bin/rvim", "bin/xxd", "share/vim/*", "man/man1/vim*", "man/man1/ex.1", "man/man1/view*", "man/man1/r*vi*", "man/man1/xxd*", "man/man1/evim*"]
 [nano]
-version = "9.4-2"
+version = "9.4-3"
 about = "Small editor"
 home = "https://www.nano-editor.org"
 files = ["bin/nano", "bin/rnano", "share/nano/*", "share/doc/nano/*", "man/man*/*nano*", "info/nano*"]
@@ -207,7 +207,7 @@ about = "Small, quick POSIX shell"
 home = "http://gondor.apana.org.au/~herbert/dash/"
 files = ["bin/dash", "man/man1/dash*"]
 [bash]
-version = "5.3.20-2"
+version = "5.3.20-3"
 about = "GNU shell"
 home = "https://www.gnu.org/software/bash/"
 files = ["bin/bash*", "man/man1/bash*"]
@@ -218,7 +218,7 @@ about = "GNU make"
 home = "https://www.gnu.org/software/make/"
 files = ["bin/make", "include/gnumake.h", "man/man1/make*", "info/make*"]
 [sed]
-version = "4.10-1"
+version = "4.10-2"
 about = "GNU sed"
 home = "https://www.gnu.org/software/sed/"
 files = ["bin/sed", "man/man1/sed*", "info/sed*"]
@@ -241,12 +241,12 @@ home = "https://www.gnu.org/software/findutils/"
 needs = ["dash"]
 files = ["bin/find", "bin/xargs", "bin/locate", "bin/updatedb", "libexec/frcode", "man/man*/find.*", "man/man*/xargs*", "man/man*/locate*", "man/man*/updatedb*", "info/find*"]
 [diffutils]
-version = "3.12-1"
+version = "3.12-2"
 about = "diff, cmp, sdiff, diff3"
 home = "https://www.gnu.org/software/diffutils/"
 files = ["bin/diff*", "bin/cmp", "bin/sdiff", "man/man1/diff*", "man/man1/cmp*", "man/man1/sdiff*", "info/diff*"]
 [patch]
-version = "2.8-2"
+version = "2.8-3"
 about = "GNU patch"
 home = "https://savannah.gnu.org/projects/patch/"
 files = ["bin/patch", "man/man1/patch.1"]
@@ -278,7 +278,7 @@ about = "zip 3.0 and unzip 6.0, with Debian's fixes"
 home = "https://infozip.sourceforge.net"
 files = ["bin/zip*", "bin/unzip*", "bin/funzip", "man/man1/zip*", "man/man1/unzip*", "man/man1/funzip*"]
 [coreutils]
-version = "9.13-2"
+version = "9.13-3"
 about = "GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file"
 home = "https://www.gnu.org/software/coreutils/"
 files = ["bin/[[]", "info/coreutils*", "man/man1/*"]

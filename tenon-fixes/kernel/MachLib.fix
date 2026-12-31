@@ -19,6 +19,6 @@ lib MachLib 99257 7419208
 11720 38a30200 addi 5,3,768
 11738 28040064 b newer
 # no code is rewritten any more, so it doesn't have to be writable (with some memory settings it can't be made so)
-10ccc 48001221 li 3,0
+10ccc 48001221 b 10d00
 # a child that computes right after fork was taken for the kernel and never interrupted
 11b3c 7c010378 b born

@@ -175,7 +175,7 @@ The fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's f
 	cd "/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries"
 	mv MachTen MachTen.preempt
 
-`mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again.
+`mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again, and do that before `sh setup kernel undo` as well.
 
 If MachTen ever doesn't start, the old ones are in `MachTen_Folder` as `old UnixLib` and so on. They go back into `Tenon Kernel Libraries`, without the `old`.
 
