@@ -1,23 +1,222 @@
 --- a/subst.c
 +++ b/subst.c
-@@ -6023,12 +6023,11 @@
+@@ -5908,8 +5908,11 @@
+ struct temp_fifo {
+   char *file;
+   pid_t proc;
++  int serial;
+ };
+ 
++static int fifo_serial;
++
+ static struct temp_fifo *fifo_list = (struct temp_fifo *)NULL;
+ static int nfifo;
+ static int fifo_list_size;
+@@ -5929,12 +5932,17 @@
+   nfifo = 0;
+ }
+ 
++/* What close_new_fifos needs to know is which FIFOs are older than this */
+ void *
+ copy_fifo_list (int *sizep)
+ {
++  int *ret;
++
+   if (sizep)
+-    *sizep = 0;
+-  return (void *)NULL;
++    *sizep = 1;
++  ret = (int *)xmalloc (sizeof (int));
++  *ret = fifo_serial;
++  return (ret);
+ }
+ 
+ static void
+@@ -5956,6 +5964,7 @@
+     }
+ 
+   fifo_list[nfifo].file = savestring (pathname);
++  fifo_list[nfifo].serial = fifo_serial++;
+   nfifo++;
+ }
+ 
+@@ -5971,95 +5980,114 @@
+     }
+ }
+ 
+-void
+-unlink_fifo_list (void)
++/* The command that got this FIFO is done. If nobody has it open for reading, its
++   writer may still be waiting for somebody, and nobody will come any more: tell
++   it, like the SIGPIPE it would get from the pipe that other systems use here.
++   (A process that is past that point ignores SIGURG.) If its process reads,
++   opening and closing the FIFO is the end of the file for it. Returns 1 if
++   nobody needs the FIFO now. */
++static int
++fifo_done (int i)
++{
++  int fd, e;
++
++  if (fifo_list[i].proc <= 0)
++    return (fifo_list[i].proc == (pid_t)-1);
++  if (kill (fifo_list[i].proc, 0) == -1)
++    return 1;
++  fd = open (fifo_list[i].file, O_WRONLY|O_NONBLOCK);
++  if (fd >= 0)
++    {
++      close (fd);
++      return 0;
++    }
++  e = errno;
++  if (e == ENXIO)
++    kill (fifo_list[i].proc, SIGURG);
++  return (e == ENXIO || e == ENOENT);
++}
++
++/* Remove the FIFOs that are not older than SERIAL and that nobody needs. While
++   there are jobs in the background, one of them could still open its FIFO. */
++static void
++unlink_fifos_from (int serial)
+ {
+-  int saved, i, j;
++  int i, j, busy, done;
+ 
+   if (nfifo == 0)
+     return;
+ 
+-  for (i = saved = 0; i < nfifo; i++)
++  busy = count_all_jobs () > 0;
++  for (i = j = 0; i < nfifo; i++)
+     {
+-      if ((fifo_list[i].proc == (pid_t)-1) || (fifo_list[i].proc > 0 && (kill(fifo_list[i].proc, 0) == -1)))
++      if (fifo_list[i].file == 0)
++	continue;
++      if (fifo_list[i].serial < serial)
++	done = 0;
++      else if (busy)
++	done = fifo_list[i].proc == (pid_t)-1 || (fifo_list[i].proc > 0 && kill (fifo_list[i].proc, 0) == -1);
++      else
++	done = fifo_done (i);
++      if (done)
+ 	{
+ 	  unlink (fifo_list[i].file);
+ 	  free (fifo_list[i].file);
+-	  fifo_list[i].file = (char *)NULL;
+-	  fifo_list[i].proc = 0;
+ 	}
+       else
+-	saved++;
++	{
++	  if (i != j)
++	    fifo_list[j] = fifo_list[i];
++	  j++;
++	}
+     }
+-
+-  /* If we didn't remove some of the FIFOs, compact the list. */
+-  if (saved)
++  for (i = j; i < nfifo; i++)
+     {
+-      for (i = j = 0; i < nfifo; i++)
+-	if (fifo_list[i].file)
+-	  {
+-	    if (i != j)
+-	      {
+-		fifo_list[j].file = fifo_list[i].file;
+-		fifo_list[j].proc = fifo_list[i].proc;
+-		fifo_list[i].file = (char *)NULL;
+-		fifo_list[i].proc = 0;
+-	      }
+-	    j++;
+-	  }
+-      nfifo = j;
++      fifo_list[i].file = (char *)NULL;
++      fifo_list[i].proc = 0;
+     }
+-  else
+-    nfifo = 0;
++  nfifo = j;
+ }
+ 
+ void
+-unlink_all_fifos (void)
++unlink_fifo_list (void)
+ {
+-  int i, fd;
++  unlink_fifos_from (0);
++}
+ 
+-  if (nfifo == 0)
+-    return;
++void
++unlink_all_fifos (void)
++{
++  int i;
  
    for (i = 0; i < nfifo; i++)
-     {
-+      /* No reader? Then its writer may still be waiting for one. */
-+      fd = open (fifo_list[i].file, O_WRONLY|O_NONBLOCK);
-+      if (fd < 0 && errno == ENXIO && fifo_list[i].proc > 0)
-+	kill (fifo_list[i].proc, SIGURG);
-       fifo_list[i].proc = (pid_t)-1;
+-    {
+-      fifo_list[i].proc = (pid_t)-1;
 -#if defined (O_NONBLOCK)
 -      fd = open (fifo_list[i].file, O_RDWR|O_NONBLOCK);
 -#else
 -      fd = -1;
 -#endif
-       unlink_fifo (i);
-       if (fd >= 0)
- 	close (fd);
-@@ -6358,9 +6357,64 @@
+-      unlink_fifo (i);
+-      if (fd >= 0)
+-	close (fd);
+-    }
++    if (fifo_list[i].file)
++      {
++	fifo_done (i);
++	fifo_list[i].proc = (pid_t)-1;
++	unlink_fifo (i);
++      }
+ 
+   nfifo = 0;
+ }
+ 
+-/* Take LIST, which is a bitmap denoting active FIFOs in fifo_list
+-   from some point in the past, and close all open FIFOs in fifo_list
+-   that are not marked as active in LIST.  If LIST is NULL, close
+-   everything in fifo_list. LSIZE is the number of elements in LIST, in
+-   case it's larger than fifo_list_size (size of fifo_list). */
++/* For a subshell that is about to exit */
+ void
+-close_new_fifos (void *list, int lsize)
++unlink_subshell_fifos (void)
+ {
+-  int i;
+-  char *plist;
+-
+-  if (list == 0)
+-    {
+-      unlink_fifo_list ();
+-      return;
+-    }
+-
+-  for (plist = (char *)list, i = 0; i < lsize; i++)
+-    if (plist[i] == 0 && i < fifo_list_size && fifo_list[i].proc != -1)
+-      unlink_fifo (i);
++  if (nfifo == 0)
++    return;
++  if (count_all_jobs () > 0)
++    unlink_fifo_list ();
++  else
++    unlink_all_fifos ();
++}
+ 
+-  for (i = lsize; i < fifo_list_size; i++)
+-    unlink_fifo (i);  
++/* LIST is what copy_fifo_list returned at some point in the past. Remove the
++   FIFOs made since then, but not the ones that whoever called us still uses. */
++void
++close_new_fifos (void *list, int lsize)
++{
++  unlink_fifos_from (list ? *(int *)list : 0);
+ }
+ 
+ int
+@@ -6358,9 +6386,64 @@
     writing or use the write end of the pipe in the child, and dup that
     file descriptor to fd 1 in the child.  The parent does the opposite. */
  
@@ -82,7 +281,7 @@
    char *pathname;
    int fd, result, rc, function_value;
    pid_t old_pid, pid;
-@@ -6400,6 +6454,13 @@
+@@ -6400,6 +6483,13 @@
        return ((char *)NULL);
      }
  
@@ -96,7 +295,7 @@
    old_pid = last_made_pid;
  
  #if defined (JOB_CONTROL)
-@@ -6458,6 +6519,8 @@
+@@ -6458,6 +6548,8 @@
      {
        sys_error ("%s", _("cannot make child for process substitution"));
        free (pathname);
@@ -105,7 +304,7 @@
  #if defined (HAVE_DEV_FD)
        close (parent_pipe_fd);
        close (child_pipe_fd);
-@@ -6495,6 +6558,12 @@
+@@ -6495,6 +6587,12 @@
        close (child_pipe_fd);
  #endif /* HAVE_DEV_FD */
  
@@ -118,16 +317,116 @@
        return (pathname);
      }
  
-@@ -6526,7 +6595,8 @@
+@@ -6526,7 +6624,9 @@
  
  #if !defined (HAVE_DEV_FD)
    /* Open the named pipe in the child. */
 -  fd = open (pathname, open_for_read_in_child ? O_RDONLY : O_WRONLY);
 +  close (ready[0]);
++  clear_fifo_list ();		/* those are our parent's */
 +  fd = open_fifo_in_child (pathname, open_for_read_in_child, ready[1]);
    if (fd < 0)
      {
        /* Two separate strings for ease of translation. */
+@@ -6626,6 +6726,7 @@
+ 
+   last_command_exit_value = rc;
+   rc = run_exit_trap ();
++  unlink_subshell_fifos ();
+   exit (rc);
+   /*NOTREACHED*/
+ }
+@@ -7302,6 +7403,10 @@
+       /* The currently executing shell is not interactive. */
+       interactive = 0;
+ 
++#if defined (PROCESS_SUBSTITUTION) && !defined (HAVE_DEV_FD)
++      clear_fifo_list ();		/* those are our parent's */
++#endif
++
+ #if defined (JOB_CONTROL)
+       /* Invariant: in child processes started to run command substitutions,
+ 	 pipeline_pgrp == shell_pgrp. Other parts of the shell assume this. */
+@@ -7417,7 +7522,7 @@
+       last_command_exit_value = rc;
+       rc = run_exit_trap ();
+ #if defined (PROCESS_SUBSTITUTION)
+-      unlink_fifo_list ();
++      unlink_subshell_fifos ();
+ #endif
+       exit (rc);
+     }
+--- a/subst.h
++++ b/subst.h
+@@ -297,6 +297,7 @@
+ extern int num_fifos (void);
+ extern void unlink_fifo_list (void);
+ extern void unlink_all_fifos (void);
++extern void unlink_subshell_fifos (void);
+ extern void unlink_fifo (int);
+ 
+ extern void *copy_fifo_list (int *);
+--- a/execute_cmd.c
++++ b/execute_cmd.c
+@@ -1844,6 +1844,10 @@
+       return_code = run_exit_trap ();
+     }
+ 
++#if defined (PROCESS_SUBSTITUTION)
++  unlink_subshell_fifos ();
++#endif
++
+ #if 0
+   subshell_level--;		/* don't bother, caller will just exit */
+ #endif
+@@ -4927,13 +4931,28 @@
+   if (already_forked == 0 && (cmdflags & CMD_NO_FORK) && fifos_pending () > 0)
+     cmdflags &= ~CMD_NO_FORK;
+ 
+-  if (dofork && already_forked && (subshell_environment & SUBSHELL_PIPE) &&
+-	(cmdflags & CMD_NO_FORK) && fifos_pending () > 0)
+-#if 0
+-    cmdflags &= ~CMD_NO_FORK;
+-#else
+-    ;	/* can't turn off nofork here, too many processes have the FIFOs open */
++  /* This process has none of the FIFOs open, so it can stay to clean up. In the
++     background it can't: $! has to be the command itself. */
++  if (already_forked && async == 0 && (cmdflags & CMD_NO_FORK) && fifos_pending () > 0)
++    {
++      pid_t old_pid = last_made_pid;
++
++      without_job_control ();
++#if defined (JOB_CONTROL)
++      set_sigchld_handler ();
+ #endif
++      set_sigint_handler ();
++      result = execute_disk_command (words, simple_command->redirects, command_line,
++			pipe_in, pipe_out, async, fds_to_close,
++			cmdflags & ~CMD_NO_FORK);
++      if (last_made_pid != old_pid)
++	{
++	  stop_pipeline (0, (COMMAND *)NULL);
++	  result = wait_for (last_made_pid, 0);
++	}
++      unlink_subshell_fifos ();
++      exit (result);
++    }
+ #endif
+   result = execute_disk_command (words, simple_command->redirects, command_line,
+ 			pipe_in, pipe_out, async, fds_to_close,
+--- a/shell.c
++++ b/shell.c
+@@ -1062,6 +1062,10 @@
+   if (signal_is_trapped (0))
+     s = run_exit_trap ();
+ 
++#if defined (PROCESS_SUBSTITUTION)
++  unlink_subshell_fifos ();
++#endif
++
+   sh_exit (s);
+ }
+ 
 --- a/lib/sh/zread.c
 +++ b/lib/sh/zread.c
 @@ -57,6 +57,29 @@

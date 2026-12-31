@@ -2,7 +2,7 @@
 # What goes into which package, for pkgs/mkrepo.py. The first package whose pattern fits a file gets it (* crosses /).
 # Raise the number after the dash when a package changes and its version doesn't.
 [base]
-version = "2026.12-1"
+version = "2026.12-2"
 about = "Settings, UTF-8 locales, CA certificates, network fix"
 home = "https://github.com/noas-slopware/machten"
 stays = true
@@ -131,7 +131,7 @@ about = "Small, quick POSIX shell"
 home = "http://gondor.apana.org.au/~herbert/dash/"
 files = ["bin/dash", "man/man1/dash*"]
 [bash]
-version = "5.3.20-1"
+version = "5.3.20-2"
 about = "GNU shell"
 home = "https://www.gnu.org/software/bash/"
 files = ["bin/bash*", "man/man1/bash*"]
