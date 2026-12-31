@@ -29,7 +29,7 @@ files = ["bin/macfile", "man/man1/macfile*"]
 version = "3.5.3-1"
 about = "Copies only what changed, here or over ssh"
 home = "https://rsync.samba.org"
-needs = ["dropbear"]
+needs = ["dropbear", "bash"]
 files = ["bin/rsync*", "man/man*/rsync*"]
 [wget]
 version = "1.25.0-1"
@@ -94,6 +94,7 @@ files = ["bin/zstd*", "bin/unzstd", "man/man1/zstd*"]
 version = "5.0.0-1"
 about = "The dungeon. Everybody's saves are in their own ~/.nethack"
 home = "https://www.nethack.org"
+needs = ["dash"]
 files = ["bin/nethack", "lib/nethack/*", "man/man6/nethack*"]
 [python]
 version = "3.15.3-1"

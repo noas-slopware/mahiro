@@ -24,4 +24,4 @@ r('rsync.c', ('int finish_transfer(', 'extern void mac_finish(const char *);\nin
  ('  do_set_file_attrs:\n', '  do_set_file_attrs:\n\tif (!dry_run && file->len32) mac_finish(fnametmp);\n'))
 P
 ac_cv_func_innetgr=no rsync_cv_HAVE_SOCKETPAIR=yes rsync_cv_can_hardlink_special=no rsync_cv_can_hardlink_symlink=no rsync_cv_MKNOD_CREATES_FIFOS=no rsync_cv_MKNOD_CREATES_SOCKETS=no ./configure $HOST --prefix=$PREFIX --mandir=$PREFIX/man --with-included-popt --with-included-zlib=no --disable-xxhash --disable-lz4 --disable-zstd --disable-openssl --disable-ipv6 --disable-idn --disable-md2man --disable-acl-support --disable-xattr-support --disable-roll-simd --disable-locale > conf.log 2>&1 || { tail -n 8 conf.log; exit 1; }
-make $J > make.log 2>&1 && make install DESTDIR=$STAGE > inst.log 2>&1 || { grep -E 'rror:|undefined|\*\*\*|mtcc:' make.log inst.log | head -20; exit 1; }; ls -l $DEP/bin/rsync
+make $J > make.log 2>&1 && make install DESTDIR=$STAGE > inst.log 2>&1 || { grep -E 'rror:|undefined|\*\*\*|mtcc:' make.log inst.log | head -20; exit 1; }; sed -i '1s,.*,#!/usr/local/bin/bash,' $DEP/bin/rsync-ssl; ls -l $DEP/bin/rsync
