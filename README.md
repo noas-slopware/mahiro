@@ -131,7 +131,7 @@ And what there isn't:
 ## mtop
 Like `top` or `btop`, for the whole Mac: what MachTen runs and what Mac OS runs in one list, with processor time and memory, and above it the processor and its last minutes, the Mac's memory, MachTen's own, and the disks. `c` `m` `p` `n` sort, `/` filters, `k` ends a process, `-d 5` looks every 5 seconds, and `mtop -b` prints the list once without a screen.
 
-It took under one percent of the processor in the emulator. Other programs here look at files for this or start `ps`. `mtop` makes one system call and then reads the kernel's memory, because in MachTen anybody can. There is no network meter: the connections are Open Transport's, which doesn't count them (Tenon's `netstat -i` doesn't work either).
+It took under one percent of the processor in the emulator. Other programs here look at files for this or start `ps`. `mtop` makes one system call and then reads the kernel's memory, because in MachTen anybody can. There is no network meter: this kernel has no list of network interfaces, so there is nothing to read (Tenon's `netstat -i` fails on it too).
 
 ## Mac files
 A StuffIt or BinHex file that came over scp or ftp is only bytes: no type, no creator, and the Finder doesn't know what to do with it. `macfile` looks into the file and writes what's missing.
@@ -189,9 +189,9 @@ The fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's f
 	cd "/MachTen_Folder/Tenon Libraries/Tenon Kernel Libraries"
 	mv MachTen MachTen.preempt
 
-`mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. A program can be interrupted in its own code but not in the middle of a function of Tenon's libc, so one that never comes out of such a function still freezes everything. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again, and do that before `sh setup kernel undo` as well.
+`mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. A program can be interrupted in its own code but not in the middle of a function of Tenon's libc, so one that never comes out of such a function still freezes everything. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again.
 
-If MachTen ever doesn't start, the old ones are in `MachTen_Folder` as `old UnixLib` and so on. They go back into `Tenon Kernel Libraries`, without the `old`. The application is changed in place, because aliases follow a file and not its name.
+If MachTen ever doesn't start, the old ones are in `MachTen_Folder` as `old UnixLib` and so on (the one without a number is the one that was running at the first change). They go back into `Tenon Kernel Libraries`, without the `old`. The application is changed in place, because aliases follow a file and not its name.
 
 ## Things that freeze the whole Mac
 There is no memory protection between MachTen and Mac OS.

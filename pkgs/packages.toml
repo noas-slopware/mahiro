@@ -6,7 +6,7 @@ version = "2026.12-7"
 about = "Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries"
 home = "https://github.com/noas-slopware/mahiro"
 stays = true
-files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "sbin/saner-random", "share/locale/*", "share/X11/*"]
+files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "sbin/saner-random", "sbin/isopen", "share/locale/*", "share/X11/*"]
 [mihari]
 version = "1.2-1"
 about = "This package manager"

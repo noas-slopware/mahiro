@@ -48,8 +48,9 @@ home() {
 	if [ -f "$B/Xresources" ]; then (cat "$B/Xresources"; cat "$O/etc/Xresources.light") > "$H/.Xresources"; fi
 }
 
-# a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved but not replaced. So the new one is written
-# and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME", and the new one moves in
+# a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved, but not deleted or moved over: that empties
+# it. So the new one is written and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME" and the new one
+# moves in. A second change before a restart makes an "old NAME 2", and what isn't open any more goes at the next change
 lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; MachTen) N=$1; LIB=/MachTen_Folder/$N ;; *) N=$1; LIB="$TL/Tenon Kernel Libraries/$N" ;; esac; }
 KERNEL="FFSLib MachLib UnixServLib UnixLib MachTen"
 # Tenon's kernel runs wild when these are read, so they have to be gone before it comes back
@@ -62,32 +63,50 @@ norandom() {
 same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && cmp -l "$1" "$2" | awk '$1 != 165 && $1 != 166 && ($1 < 529 || $1 > 768) {bad = 1} END {exit bad}'; }
 swap() {  # name and mode are part of what a Mac file reads as, so the new one has them from the start
 	[ $N = MachTen ] && { inplace "$1"; return; }
-	# after one swap the "old" one is what runs, and deleting that would empty it, until the next start (it clears /var/run). The one
-	# in its place isn't used yet and can go, but for libc: that is read again by every program that starts
-	T=/MachTen_Folder/new-library; OLD="/MachTen_Folder/old $N"; USED=/var/run/old-$N
-	[ -f $USED -a $N = libc-yp ] && { echo "$N was changed already since MachTen started: restart MachTen first"; return 2; }
-	[ -d $T ] || mkdir $T || return 1; [ -f $USED ] || rm -f "$OLD"
+	T=/MachTen_Folder/new-library; OLD=
+	for i in "" " 2" " 3" " 4" " 5" " 6" " 7" " 8" " 9"; do
+		o="/MachTen_Folder/old $N$i"
+		if [ -f "$o" ]; then [ -x $O/sbin/isopen ] || continue; $O/sbin/isopen "$o"; [ $? = 1 ] && rm -f "$o"; fi
+		[ -f "$o" -o "$OLD" ] || OLD=$o
+	done
+	[ "$OLD" ] || { echo "there are too many old ones of $N: restart MachTen first"; return 2; }
+	[ -d $T ] || mkdir $T || return 1
 	cp "$1" "$T/$N" && chmod 755 "$T/$N" && sync && same "$1" "$T/$N" || { rm -f "$T/$N"; rmdir $T; return 1; }
 	# both moves in one program: without its libc MachTen cannot start another
-	if [ -f $USED ]; then mv -f "$T/$N" "$LIB" || return 1; else
-	perl -e '($l, $o, $n) = @ARGV; rename($l, $o) or die "$l: $!\n"; rename($n, $l) and exit 0; $e = $!; rename($o, $l); die "$n: $e\n"' "$LIB" "$OLD" "$T/$N" || return 1; echo > $USED; fi
+	perl -e '($l, $o, $n) = @ARGV; -e $o and die "$o is there\n"; rename($l, $o) or die "$l: $!\n"; rename($n, $l) and exit 0; $e = $!; rename($o, $l); die "$n: $e\n"' "$LIB" "$OLD" "$T/$N" || return 1
 	sync; same "$1" "$LIB" || return 1
 	rmdir $T; sync
 }
 # The app itself stays the file it is: aliases follow a file, not its name, and MachTen can't move the app it runs in. The new one is
-# the old one with more at the end and 28 other bytes near the start, so the end goes first, and those bytes turn it on or off
+# the old one with more at the end and 28 other bytes near the start, so the end goes first, and those bytes turn it on or off. With
+# virtual memory Mac OS reads a program from its file while it runs, so the end stays as it is while a fixed MachTen runs: it is only
+# cut off or changed if the one that was started is Tenon's. What stays behind is 80 KB nobody looks at
 inplace() {
+	W=/var/run/MachTen-runs
 	perl -e '
 		sub data { open(F, $_[0]) or die "$_[0]: $!\n"; binmode F; local $/; my $b = <F>; close F; my $n = unpack("n", substr($b, 24, 2));
 			unpack("N", $b) == 0x51600 or die "$_[0]: no Mac file\n";
 			for (0 .. $n - 1) { my ($i, $o, $l) = unpack("N3", substr($b, 26 + 12 * $_, 12)); $f = $o; return substr($b, $o, $l) if $i == 1 } die "$_[0]: empty\n" }
 		sub at { sysseek(A, $_[0], 0) && syswrite(A, $_[1], length $_[1]) == length $_[1] or die "$ARGV[1]: $!\n"; system("sync");
 			sysseek(A, $_[0], 0); my $b; sysread(A, $b, length $_[1]); $b eq $_[1] or die "$ARGV[1]: it did not arrive\n" }
-		my $new = data($ARGV[0]); my $old = data($ARGV[1]); my ($n, $o) = (length $new, length $old); my $m = $n < $o ? $n : $o;
-		my ($x, $y) = (substr($new, 0, $m), substr($old, 0, $m)); substr($_, 40, 28) = "" for $x, $y; $x eq $y or die "$ARGV[1]: another version\n";
+		sub head { substr($_[0], 40, 28) } sub body { my $b = substr($_[0], 0, $_[1]); substr($b, 40, 28) = ""; $b }
+		my ($new, $old, $tenon) = map { data($_) } @ARGV[0 .. 2]; my ($n, $o, $t) = (length $new, length $old, length $tenon); my $w = $ARGV[3];
+		body($new, $t) eq body($tenon, $t) && body($old, $t) eq body($tenon, $t) or die "$ARGV[1]: another version\n";
+		unless (-f $w) { open(W, "> $w") && print(W head($old) eq head($tenon) ? "tenon" : "fixed") && close W or die "$w: $!\n" }
+		open(W, $w) or die "$w: $!\n"; my $free = <W> eq "tenon"; close W;
+		my $more = substr($new, $t); my $same = $more eq substr($old, $t, length $more);
+		$free || $same or die "MachTen runs with another fix for itself: sh setup kernel undo, restart MachTen, and then again\n";
 		open(A, "+< $ARGV[1]") && fcntl(A, 10, 1) or die "$ARGV[1]: $!\n"; binmode A;  # F_RAW_DATAIO: reads and writes count from the data fork, truncate() from the header (and says no when it did it)
-		at($o, substr($new, $o)) if $n > $o; at(40, substr($new, 40, 28)); truncate(A, $f + $n) if $n < $o; close A;
-		data($ARGV[1]) eq $new or die "$ARGV[1]: not as it should be\n"' "$1" "$LIB" && sync
+		at($t, $more) unless $same; at(40, head($new)); truncate(A, $f + $n) if $n < $o && $free; close A;
+		my $is = data($ARGV[1]); substr($is, 0, $n) eq $new or die "$ARGV[1]: not as it should be\n"' "$1" "$LIB" "$B/$N" $W && sync
+}
+trim() {  # cut off what an undo left at the end: a program file ends where its last section does (size and place are 16 and 20 into each)
+	perl -e '$n = $ARGV[0]; open(F, "< $n") or exit 1; binmode F; { local $/; $b = <F> } close F; $b =~ /^\0\x05\x16\0/ or exit 1; $d = 0;
+		for (0 .. unpack("n", substr($b, 24, 2)) - 1) { ($i, $o) = unpack("N2", substr($b, 26 + 12 * $_, 12)); ($d, $at) = ($o, 26 + 12 * $_) if $i == 1 }
+		$d && substr($b, $d, 12) eq "Joy!peffpwpc" or exit 1; $e = 0;
+		for (0 .. unpack("n", substr($b, $d + 32, 2)) - 1) { ($l, $p) = unpack("N2", substr($b, $d + 56 + 28 * $_, 8)); $e = $p + $l if $p + $l > $e }
+		exit 0 if $d + $e == length $b; $d + $e < length $b or exit 1;
+		substr($b, $at + 8, 4) = pack("N", $e); open(F, "> $n") or exit 1; binmode F; print F substr($b, 0, $d + $e); close F or exit 1' "$1"
 }
 libback() {
 	lib $1; [ -f "$B/$N" ] || return 1
@@ -112,6 +131,7 @@ net|libc|kernel)
 	for l in $L; do
 		lib $l
 		[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original $N"
+		[ $N = MachTen ] && { trim "$B/$N" || { rm "$B/$N"; die "could not read the original $N"; }; }
 		$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
 		if same "$B/fixed" "$LIB"; then echo "$N has these fixes already"; rm "$B/fixed"; continue; fi
 		swap "$B/fixed"; r=$?; [ $r = 2 ] && { rm "$B/fixed"; exit 1; }; [ $r = 0 ] || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $l; rm -f "$B/fixed"; exit 1; }
@@ -129,7 +149,7 @@ undo)
 	U=${2:-root}; H=/home/$U; [ "$2" ] && eval H=~$2; B=$H/before-saner2
 	[ -d "$B" ] || die "nothing to undo in $H"
 	if [ $U = root ]; then
-		if [ -f "$O/bin/mihari" ]; then $M -y --anyway remove `cd $O/var/pkg && for i in perl make openssl zlib; do [ -f $i.json ] && echo $i; done` || die "could not put Tenon's perl, make and zlib back"; fi
+		if [ -f "$O/bin/mihari" ]; then $M -y --anyway remove `cd $O/var/pkg && for i in perl make openssl zlib startx; do [ -f $i.json ] && echo $i; done` || die "could not put Tenon's perl, make and zlib back"; fi
 		back fstab /etc/fstab; back sshd-start $O/bin/sshd-start; norandom; for l in net libc $KERNEL; do libback $l; done
 	else rm -f "$H/.saner-seed"; fi
 	for f in $FILES; do back $f "$H/.$f"; done
