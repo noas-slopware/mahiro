@@ -80,3 +80,15 @@ int mmdev(int minor, struct uio *u, int rw) {
 	}
 	wipe(o, 16); wipe(k, 16); return e;
 }
+
+/* The window of an X server that the window manager didn't start: pid is the server's process number, negative (see MachTen.fix) */
+struct term { char a[2]; struct tty *tty; int pid; char b[20], window[164], kind; } __attribute__((packed));
+extern struct proc *pfind(int);
+extern void psignal(struct proc *, int), closeTerminal(void *);
+void x_gone(struct tty *t) {
+	struct term *volatile *w = (struct term *volatile *)(toc + TERMS); int i;
+	for (i = 0; i < 16; i++) if (w[i] && w[i]->tty == t && w[i]->kind == 11 && w[i]->pid < 0) {
+		w[i]->pid = -0x7fff; closeTerminal(w[i]->window); return;
+	}
+}
+void x_closing(struct term *w) { struct proc *p = pfind(-w->pid); if (p) psignal(p, 15); }

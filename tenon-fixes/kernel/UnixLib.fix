@@ -4,6 +4,10 @@ bss RNG 172
 glue tsleep 30b58
 glue pgsignal 31608
 glue uiomove 31668
+glue pfind 2fe20
+glue psignal 30768
+own closeTerminal 2d650
+known TERMS 15052
 
 # read() and write() on a closed descriptor: error 9 (EBADF), not the descriptor's number
 9f34 809f0000 li 3,9
@@ -40,3 +44,10 @@ ba18 480252c1 lwz 2,20(1)
 ba1c 80410014 stw 3,56(1)
 ba20 2c030000 cmpwi 3,0
 ba24 41820010 bge ba34
+
+# keys and mouse movements for a window whose terminal nobody has opened yet, or no longer: they went to a terminal at address 0
+2e5a8 80840002 b em_input
+2f444 5463063e b kbd_input
+# an X window without a program of the window manager: it closes when X is gone, and X stops when it is closed
+2f038 60000000 bl wina_closed
+2d668 818401b6 b closing

@@ -5,8 +5,8 @@
 import re, subprocess, sys, os, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); W = os.environ.get('MT_WORK', os.path.expanduser('~/.cache/g4-machten'))
 P = W + '/xc/bin/powerpc-apple-machten4-'; TD = tempfile.TemporaryDirectory(); T = TD.name; CHECK = sys.argv[1] if len(sys.argv) > 1 else None
-CODE = dict(UnixLib=0x341f0, UnixServLib=0x16bd8, MachLib=0x12dd0, FFSLib=0xe894, OTSocketLib=0xed38)
-DATA = dict(UnixLib=0xd3ac, UnixServLib=0x46dc, MachLib=0x6d04, FFSLib=0x26a8); TOC = dict(UnixLib=0x8000)
+CODE = dict(UnixLib=0x341f0, UnixServLib=0x16bd8, MachLib=0x12dd0, FFSLib=0xe894, OTSocketLib=0xed38, MachTen=0x1400c)
+DATA = dict(UnixLib=0xd3ac, UnixServLib=0x46dc, MachLib=0x6d04, FFSLib=0x26a8, MachTen=0x23a4); TOC = dict(UnixLib=0x8000)
 NET = 0xf050  # where the rest of fix-otsocketlib ends
 COND = dict(beq=0x41820000, bne=0x40820000, blt=0x41800000, bge=0x40800000, bgt=0x41810000, ble=0x40810000)
 run = lambda *a, **k: subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
@@ -19,13 +19,15 @@ def asm(text):  # -> code, [(offset, symbol)], {symbol: offset}
     return bytearray(open(T + '/x.bin', 'rb').read()), rel, sym
 
 def build(lib, base=None, defs=()):
-    out = []; names = {}; glue = set(); patches = []; bss = 0; zeros = 0; ident = None; D = list(defs)
+    out = []; names = {}; glue = set(); patches = []; bss = 0; zeros = 0; ident = None; known = set(); D = list(defs)
     for l in open(f'{H}/{lib}.fix'):
         l = l.split('#')[0].split()
         if not l: continue
         if l[0] == 'lib': ident = (int(l[2]), int(l[3]))
         elif l[0] == 'bss': D.append(f'-D{l[1]}={((DATA[lib] + 15) & ~15) - TOC.get(lib, 0)}'); bss = ((DATA[lib] + 15) & ~15) + int(l[2])
         elif l[0] == 'glue': names[l[1]] = int(l[2], 16); glue.add(l[1])
+        elif l[0] == 'own': names[l[1]] = int(l[2], 16)  # a function of this library
+        elif l[0] == 'known': D.append(f'-D{l[1]}={l[2]}'); known.add(int(l[2]))  # Tenon's own data
         elif l[0] == 'zeros': D.append(f'-D{l[1]}={l[2]}'); zeros = int(l[2])
         else: patches.append((int(l[0], 16), int(l[1], 16), l[2], ' '.join(l[3:])))
     base = base or (CODE[lib] + 15) & ~15; text = ''; code = bytearray(); sym = {}
@@ -55,8 +57,8 @@ def build(lib, base=None, defs=()):
                 code[off + 4:off + 8] = bytes.fromhex('80410014')
         dis = run(P + 'objdump', '-d', T + '/x.o')
         assert lib == 'MachLib' or not re.search(r'\bf\d+,', dis), 'uses a float register'
-        if lib != 'MachLib':  # assembly that means it
-          for m in re.finditer(r'(-?\d+)\(r2\)|addis? +r\d+,r2,(-?\d+)', dis): assert bss and int(m[1] or m[2]) >= DATA[lib] - TOC.get(lib, 0), 'uses the TOC'
+        if lib not in ('MachLib', 'MachTen'):  # assembly that means it
+          for m in re.finditer(r'(-?\d+)\(r2\)|addis? +r\d+,r2,(-?\d+)', dis): assert int(m[1] or m[2]) in known or bss and int(m[1] or m[2]) >= DATA[lib] - TOC.get(lib, 0), (lib, m[0], 'uses the TOC')
     orig = open(f'{CHECK}/{lib}/code', 'rb').read() if CHECK else None
     for at, old, op, arg in patches:
         if orig: 
@@ -73,7 +75,7 @@ def build(lib, base=None, defs=()):
 bad = 0
 if __name__ == '__main__':
     t = ''
-    for lib in ('UnixLib', 'UnixServLib', 'MachLib', 'FFSLib'):
+    for lib in ('UnixLib', 'UnixServLib', 'MachLib', 'FFSLib', 'MachTen'):
         i, base, bss, p, code, sym = build(lib); z = len(code); code = code.rstrip(b'\0'); 
         t += f'lib {lib} {i[0]} {i[1]} {base} {z} {bss}\n' + ''.join('%x %08x %08x\n' % x for x in p) + ''.join('+' + code[k:k + 48].hex() + '\n' for k in range(0, len(code), 48))
         print(lib, len(p), 'words changed,', z, 'bytes added')

@@ -21,3 +21,14 @@ tick:	# the clock, stirred into the random pool at every read and write
 	addi 9,2,RNG+32; lwz 10,128(9); addi 11,10,4; rlwinm 11,11,0,25,29; stw 11,128(9)
 	lwzx 12,9,10; rotlwi 12,12,7; mftb 0; xor 12,12,0; xor 12,12,5; stwx 12,9,10
 	b $9f04
+em_input:
+	lwz 4,2(4); cmpwi 4,0; beq 1f; b $2e5ac
+1:	b $2e5d0
+kbd_input:
+	rlwinm 3,3,0,24,31; cmpwi 4,0; beq 1f; lwz 4,2(4); cmpwi 4,0; beq 1f; b $2f44c
+1:	b $2f468
+wina_closed:
+	mr 3,31; b x_gone
+closing:
+	lwz 0,6(4); cmpwi 0,0; bge 1f; stw 3,56(1); mr 3,4; bl x_closing; lwz 3,56(1); lwz 4,152(3)
+1:	lwz 12,438(4); b $2d66c

@@ -50,7 +50,10 @@ void mf_info (const char *from, const char *to)
   if (!a.st_name[0])
     {
       if (dir) return;
-      if (a.st_mac_creator == 'MUMM') a.st_mac_mactype = 'BINA';  /* it had no header, "TEXT" is only how Unix disks call that */
+      /* MUMM is only what Unix disks call everything of MachTen's. With a header in the file its type is in there, and TO has it now.
+         Without one it's just a file */
+      if (a.st_mac_creator == 'MUMM' && a.st_unix.st_size != a.st_dsize) a.st_FndrInfo = b.st_FndrInfo;
+      else if (a.st_mac_creator == 'MUMM') a.st_mac_mactype = 'BINA';
     }
   if (dir ? !memcmp (&a.st_FndrInfo, &zero.st_FndrInfo, sizeof a.st_FndrInfo) : 0) return;
   if (!dir && a.st_mac_creator == 'MUMM' && a.st_mac_mactype == 'BINA' && !memcmp (&a.st_FndrInfo, &b.st_FndrInfo, 8)) return;

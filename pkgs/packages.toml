@@ -2,18 +2,30 @@
 # What goes into which package, for pkgs/mkrepo.py. The first package whose pattern fits a file gets it (* crosses /).
 # Raise the number after the dash when a package changes and its version doesn't.
 [base]
-version = "2026.12-6"
+version = "2026.12-7"
 about = "Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries"
 home = "https://github.com/noas-slopware/mahiro"
 stays = true
 files = ["etc/saner.*", "etc/light.sed", "etc/xinitrc.sed", "etc/Xresources.light", "etc/Xmodmap", "etc/cacert.pem", "etc/ssl/*", "share/doc/saner/*", "sbin/fix-*", "sbin/newseed", "sbin/saner-random", "share/locale/*", "share/X11/*"]
 [mihari]
-version = "1.1-2"
+version = "1.2-1"
 about = "This package manager"
 home = "https://github.com/noas-slopware/mahiro"
-needs = ["base", "python"]
+needs = ["base", "curl"]
 stays = true
 files = ["bin/mihari"]
+[mtop]
+version = "1.0-1"
+about = "top for both halves of the Mac: MachTen's processes and Mac OS's applications, memory, disks"
+home = "https://github.com/noas-slopware/mahiro"
+needs = ["base"]
+files = ["bin/mtop"]
+[startx]
+version = "1.0-1"
+about = "Starts Tenon's X server from any window or over ssh, not only with Cmd-T. Needs sh setup kernel"
+home = "https://github.com/noas-slopware/mahiro"
+system = true
+files = ["X11R6/bin/X", "X11R6/bin/startx"]
 [hyfetch]
 version = "1.99.0-1"
 about = "System info in pride colours, knows MachTen"
@@ -278,7 +290,7 @@ about = "zip 3.0 and unzip 6.0, with Debian's fixes"
 home = "https://infozip.sourceforge.net"
 files = ["bin/zip*", "bin/unzip*", "bin/funzip", "man/man1/zip*", "man/man1/unzip*", "man/man1/funzip*"]
 [coreutils]
-version = "9.13-3"
+version = "9.13-4"
 about = "GNU ls, cp, mv, cat, sort... that know Mac files: cp keeps forks and types, sort reads what's in the file"
 home = "https://www.gnu.org/software/coreutils/"
 files = ["bin/[[]", "info/coreutils*", "man/man1/*"]

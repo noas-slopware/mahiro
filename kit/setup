@@ -8,12 +8,12 @@
 #	sh setup net undo		put Tenon's own OTSocketLib back
 #	sh setup libc			fix Tenon's libc: memory given back twice after a fork, which freezes the Mac
 #	sh setup libc undo		put Tenon's own libc back
-#	sh setup kernel			fix four parts of Tenon's kernel: freezes, hangs, wrong data; adds /dev/random
+#	sh setup kernel			fix five parts of Tenon's kernel: freezes, hangs, wrong data; X from anywhere; adds /dev/random
 #	sh setup kernel undo		put Tenon's own ones back
 # The programs go to /usr/local, which gets a disk of its own: the file "MachTen 4.1.4:LOCAL_FFS". What was in /usr/local before is
 # copied there, and the old folder stays as it was underneath. perl, make, openssl and zlib go to /usr, the originals are kept.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
-SZ=${SIZE:-2048000}; O=/usr/local; F=/MachTen_Folder/LOCAL_FFS; M="$O/bin/python3.15 $O/bin/mihari"
+SZ=${SIZE:-2048000}; O=/usr/local; F=/MachTen_Folder/LOCAL_FFS; M=$O/bin/mihari
 TL="/MachTen_Folder/Tenon Libraries"
 die() { echo "setup: $*"; exit 1; }
 [ "`whoami`" = root ] || die "only root can do this"
@@ -50,28 +50,48 @@ home() {
 
 # a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved but not replaced. So the new one is written
 # and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME", and the new one moves in
-lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; *) N=$1; LIB="$TL/Tenon Kernel Libraries/$N" ;; esac; }
-KERNEL="FFSLib MachLib UnixServLib UnixLib"
+lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; MachTen) N=$1; LIB=/MachTen_Folder/$N ;; *) N=$1; LIB="$TL/Tenon Kernel Libraries/$N" ;; esac; }
+KERNEL="FFSLib MachLib UnixServLib UnixLib MachTen"
 # Tenon's kernel runs wild when these are read, so they have to be gone before it comes back
 norandom() {
 	rm -f /dev/random /dev/urandom /dev/zero
 	fgrep saner-random /etc/rc >/dev/null && { fgrep -v saner-random /etc/rc > /etc/rc.new && cat /etc/rc.new > /etc/rc; rm -f /etc/rc.new "$B/rc"; }
 }
-# the same but for 528 to 767, the part of the resource fork where Mac OS keeps notes of its own
-same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && cmp -l "$1" "$2" | awk '$1 < 529 || $1 > 768 {bad = 1} END {exit bad}'; }
+# the same but for 528 to 767, the part of the resource fork where Mac OS keeps notes of its own, and 164 and 165, where a Mac OS
+# Extended disk keeps the permissions: files from before MachTen have none there
+same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && cmp -l "$1" "$2" | awk '$1 != 165 && $1 != 166 && ($1 < 529 || $1 > 768) {bad = 1} END {exit bad}'; }
 swap() {  # name and mode are part of what a Mac file reads as, so the new one has them from the start
-	T=/MachTen_Folder/new-library; OLD="/MachTen_Folder/old $N"
-	[ -d $T ] || mkdir $T || return 1
-	rm -f "$OLD"; [ -f "$OLD" ] && { echo "$OLD is in use: restart MachTen first"; return 1; }
+	[ $N = MachTen ] && { inplace "$1"; return; }
+	# after one swap the "old" one is what runs, and deleting that would empty it, until the next start (it clears /var/run). The one
+	# in its place isn't used yet and can go, but for libc: that is read again by every program that starts
+	T=/MachTen_Folder/new-library; OLD="/MachTen_Folder/old $N"; USED=/var/run/old-$N
+	[ -f $USED -a $N = libc-yp ] && { echo "$N was changed already since MachTen started: restart MachTen first"; return 2; }
+	[ -d $T ] || mkdir $T || return 1; [ -f $USED ] || rm -f "$OLD"
 	cp "$1" "$T/$N" && chmod 755 "$T/$N" && sync && same "$1" "$T/$N" || { rm -f "$T/$N"; rmdir $T; return 1; }
 	# both moves in one program: without its libc MachTen cannot start another
-	perl -e '($l, $o, $n) = @ARGV; rename($l, $o) or die "$l: $!\n"; rename($n, $l) and exit 0; $e = $!; rename($o, $l); die "$n: $e\n"' "$LIB" "$OLD" "$T/$N" || return 1
+	if [ -f $USED ]; then mv -f "$T/$N" "$LIB" || return 1; else
+	perl -e '($l, $o, $n) = @ARGV; rename($l, $o) or die "$l: $!\n"; rename($n, $l) and exit 0; $e = $!; rename($o, $l); die "$n: $e\n"' "$LIB" "$OLD" "$T/$N" || return 1; echo > $USED; fi
 	sync; same "$1" "$LIB" || return 1
 	rmdir $T; sync
 }
+# The app itself stays the file it is: aliases follow a file, not its name, and MachTen can't move the app it runs in. The new one is
+# the old one with more at the end and 28 other bytes near the start, so the end goes first, and those bytes turn it on or off
+inplace() {
+	perl -e '
+		sub data { open(F, $_[0]) or die "$_[0]: $!\n"; binmode F; local $/; my $b = <F>; close F; my $n = unpack("n", substr($b, 24, 2));
+			unpack("N", $b) == 0x51600 or die "$_[0]: no Mac file\n";
+			for (0 .. $n - 1) { my ($i, $o, $l) = unpack("N3", substr($b, 26 + 12 * $_, 12)); $f = $o; return substr($b, $o, $l) if $i == 1 } die "$_[0]: empty\n" }
+		sub at { sysseek(A, $_[0], 0) && syswrite(A, $_[1], length $_[1]) == length $_[1] or die "$ARGV[1]: $!\n"; system("sync");
+			sysseek(A, $_[0], 0); my $b; sysread(A, $b, length $_[1]); $b eq $_[1] or die "$ARGV[1]: it did not arrive\n" }
+		my $new = data($ARGV[0]); my $old = data($ARGV[1]); my ($n, $o) = (length $new, length $old); my $m = $n < $o ? $n : $o;
+		my ($x, $y) = (substr($new, 0, $m), substr($old, 0, $m)); substr($_, 40, 28) = "" for $x, $y; $x eq $y or die "$ARGV[1]: another version\n";
+		open(A, "+< $ARGV[1]") && fcntl(A, 10, 1) or die "$ARGV[1]: $!\n"; binmode A;  # F_RAW_DATAIO: reads and writes count from the data fork, truncate() from the header (and says no when it did it)
+		at($o, substr($new, $o)) if $n > $o; at(40, substr($new, 40, 28)); truncate(A, $f + $n) if $n < $o; close A;
+		data($ARGV[1]) eq $new or die "$ARGV[1]: not as it should be\n"' "$1" "$LIB" && sync
+}
 libback() {
 	lib $1; [ -f "$B/$N" ] || return 1
-	swap "$B/$N" || die "COULD NOT PUT $N BACK. Copy it from $B/$N before you restart MachTen"
+	swap "$B/$N"; case $? in 0) ;; 2) die "$N is as it was" ;; *) die "COULD NOT PUT $N BACK. Copy it from $B/$N before you restart MachTen" ;; esac
 	rm "$B/$N"; sync; echo "Tenon's $N is back. It counts from the next start of MachTen."
 }
 
@@ -94,7 +114,7 @@ net|libc|kernel)
 		[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original $N"
 		$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
 		if same "$B/fixed" "$LIB"; then echo "$N has these fixes already"; rm "$B/fixed"; continue; fi
-		swap "$B/fixed" || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $l; rm -f "$B/fixed"; exit 1; }
+		swap "$B/fixed"; r=$?; [ $r = 2 ] && { rm "$B/fixed"; exit 1; }; [ $r = 0 ] || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $l; rm -f "$B/fixed"; exit 1; }
 		rm "$B/fixed"
 	done
 	# /dev/random and the like: made at every start, if the kernel that is running has them
@@ -128,10 +148,10 @@ user)
 *) die "setup, setup undo, setup user NAME, setup undo NAME, setup net, setup libc, setup kernel, or those three with undo" ;;
 esac
 
-for f in start.tgz start.sum packages.sum list; do [ -f "$K/$f" ] || die "$f is missing next to setup"; done
+for f in mihari mihari.sum packages.sum list; do [ -f "$K/$f" ] || die "$f is missing next to setup"; done
 sum2() { sum < "$1" | awk '{print $1+0, $2+0}'; }
 echo "checking the packages"
-[ "`sum2 "$K/start.tgz"`" = "`sed -n 1p "$K/start.sum"`" ] || die "start.tgz arrived damaged, copy it again"
+[ "`sum2 "$K/mihari"`" = "`cat "$K/mihari.sum"`" ] || die "mihari arrived damaged, copy it again"
 while read a b f; do [ -f "$K/packages/$f" ] || { echo "missing: $f"; continue; }; [ "`sum2 "$K/packages/$f"`" = "$a $b" ] || echo "damaged: $f"; done < "$K/packages.sum" > /tmp/saner.bad
 [ -s /tmp/saner.bad ] && { cat /tmp/saner.bad; die "copy these again. Nothing is changed"; }; rm -f /tmp/saner.bad
 
@@ -164,14 +184,11 @@ else
 fi
 fgrep $F /etc/fstab >/dev/null || echo "$F	/usr/local 		ffs	rw	0 1" >> /etc/fstab
 
-# a Python to start with, then mihari puts everything in its place, that Python too. Half a program freezes the whole
-# Mac, so both look at every file before anything can start it
-if [ ! -f $O/var/pkg/python.json ]; then
-	echo "unpacking Python"
-	gzip -dc < "$K/start.tgz" | (cd /usr; tar xpf -) || die "unpacking failed"
-	[ "`sum2 $O/bin/python3.15`" = "`sed -n 2p "$K/start.sum"`" ] || { rm -f $O/bin/python3.15; die "Python arrived damaged on the disk"; }
-fi
-(cd "$K/packages"; $M -y install `cat ../list`) || die "stopped there. Run setup again to go on"
+# mihari puts everything in its place, itself too. Half a program freezes the whole Mac, so it looks at every file before anything
+# can start it
+cp "$K/mihari" $O/start.mihari && chmod 755 $O/start.mihari && sync && [ "`sum2 $O/start.mihari`" = "`cat "$K/mihari.sum"`" ] || { rm -f $O/start.mihari; die "mihari arrived damaged on the disk"; }
+(cd "$K/packages"; $O/start.mihari -y install `cat ../list`); r=$?; rm -f $O/start.mihari
+[ $r = 0 ] || die "stopped there. Run setup again to go on"
 
 # X's own locale files, plus the names the new UTF-8 locales have. X has the tables for it, but calls it en_US.utf
 XL=/usr/X11R6/lib/X11/locale; T=$O/share/X11

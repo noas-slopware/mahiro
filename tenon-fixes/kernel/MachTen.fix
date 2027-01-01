@@ -1,0 +1,12 @@
+lib MachTen 94186 6933584
+# An X server that wasn't started with Cmd-T asks for its window with wait_next_event_ctl(0). Tenon's code then also had the window
+# manager run another startX in that window, or, with nobody logged in on the console, left the window without a terminal. Now
+# it gets the window and nothing else, and the process number is kept there, negative. wait_next_event_ctl(88) does the same for
+# "X" and returns 256 + the number of the window, so that it can open /dev/wina# as its keyboard
+7dd8 40820040 b x_ask
+7e00 80820714 b x_window
+# no scroll bar in an X window
+a0cc 807800e0 b x_bar
+# Close such a window, also when nobody is logged in on the console; the window manager has no program to stop there
+b004 40820014 b x_may_close
+b034 387e0002 b x_close
