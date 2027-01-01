@@ -3,7 +3,8 @@
 #	sh setup			install or update
 #	sh setup undo [NAME]		put everything back that was changed
 #	sh setup user NAME		let another user have the settings too (again after an update)
-#	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop, lost logins
+#	sh setup net			fix Tenon's OTSocketLib: lost bytes, uploads that stop or freeze the Mac, lost logins. Do this
+#					first, with only setup and fix-otsocketlib copied over, and restart MachTen
 #	sh setup net undo		put Tenon's own OTSocketLib back
 #	sh setup libc			fix Tenon's libc: memory given back twice after a fork, which freezes the Mac
 #	sh setup libc undo		put Tenon's own libc back
@@ -83,7 +84,9 @@ net|libc|kernel)
 		n=; for l in $L; do libback $l && n=1; done; [ $n ] || die "it is not changed"; exit 0
 	fi
 	case $1 in net) X=$O/sbin/fix-otsocketlib ;; libc) X=$O/sbin/fix-libc ;; kernel) X=$O/sbin/fix-kernel ;; esac
-	[ -x $X ] || die "run plain setup first"
+	# net comes before the big upload, so its script may also be next to setup
+	if [ -x $X ]; then :; elif [ $1 = net -a -f "$K/fix-otsocketlib" ]; then X=/tmp/fix-otsocketlib; cp "$K/fix-otsocketlib" $X && chmod 755 $X || die "could not copy fix-otsocketlib"
+	else die "run plain setup first"; fi
 	[ $1 = kernel ] && { $R -t || die "this processor has no time base register, the kernel fixes need one"; }
 	[ -d "$B" ] || mkdir "$B" || exit 1
 	for l in $L; do

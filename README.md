@@ -11,11 +11,17 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 
 		head -c 32 /dev/urandom > dist/seed
 
-2. Bring the folder over in binary mode (if the upload stops halfway, start it again: that's Tenon's bug, `sh setup net` fixes it for next time), and run this in it, in MachTen, as root:
+2. **Fix the network first.** A big upload can stop halfway with Tenon's OTSocketLib, and when it's dropped or killed after that, MachTen panics and takes the whole Mac with it. So copy only `setup` and `fix-otsocketlib` over, in binary mode, and run this next to them in MachTen, as root:
+
+		sh setup net
+
+	Then restart MachTen.
+
+3. Now bring the whole folder over in binary mode, and run this in it, as root:
 
 		sh setup
 
-3. Open a new window.
+4. Open a new window.
 
 | | |
 |---|---|
