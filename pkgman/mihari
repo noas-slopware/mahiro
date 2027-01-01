@@ -18,7 +18,7 @@ import sys, os
 ME = os.path.basename(sys.argv[0]) if sys.argv else 'mihari'
 P = os.environ.get('MIHARI_ROOT', '/usr')
 L = P + '/local'; DB = L + '/var/pkg'; CACHE = L + '/var/cache'; ORIG = L + '/var/original'
-URL = 'https://github.com/noas-slopware/machten/releases/download/packages'
+URL = 'https://github.com/noas-slopware/mahiro/releases/download/packages'
 import json, hashlib
 
 def die(s): sys.exit(f'{ME}: {s}')

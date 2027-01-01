@@ -1,4 +1,4 @@
-# machten
+# mahiro
 
 New programs for Power MachTen 4.1.4, Tenon's 4.4BSD that runs inside Mac OS 9 on a PowerPC Mac. bash 5.3, Python 3.15, GCC 16 that runs on the Mac itself, git over https, the GNU tools (and they keep resource forks), rsync, SQLite, NetHack, Tcl/Tk, OpenSSL, a UTF-8 terminal, and `mihari`, a package manager for all of it. The kernel, the C library and the X server are still Tenon's.
 
@@ -7,7 +7,7 @@ It picks up where [Floodgap's MachTen pages](http://www.floodgap.com/retrotech/m
 ## Install
 You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine for the download.
 
-1. Get [`machten-kit.tar`](https://github.com/noas-slopware/machten/releases/download/packages/machten-kit.tar), unpack it, and make a secret next to `setup`. MachTen has nothing random of its own, so the first bit has to come from elsewhere:
+1. Get [`machten-kit.tar`](https://github.com/noas-slopware/mahiro/releases/download/packages/machten-kit.tar), unpack it, and make a secret next to `setup`. MachTen has nothing random of its own, so the first bit has to come from elsewhere:
 
 		head -c 32 /dev/urandom > dist/seed
 
@@ -46,12 +46,12 @@ You need Power MachTen 4.1.4, about 1.1 GB on the Mac disk, and a second machine
 
 If `mihari upgrade` says there isn't enough room in `/usr`, run `mihari upgrade mihari` first. Version 1.0 counted files that don't change.
 
-Packages come from this repository's [release](https://github.com/noas-slopware/machten/releases/tag/packages) over https. Checksums are checked before anything changes, every file is written under a new name and read back before it takes its place, and what a package replaced comes back when you remove the package. Named after Mihari Oyama from *Onimai*, who also tests things on others without asking.
+Packages come from this repository's [release](https://github.com/noas-slopware/mahiro/releases/tag/packages) over https. Checksums are checked before anything changes, every file is written under a new name and read back before it takes its place, and what a package replaced comes back when you remove the package. Named after Mihari Oyama from *Onimai*, who also tests things on others without asking.
 
 ## What there is
 | | version | | |
 |---|---|---|---|
-| `base` | 2026.12-3 |  | Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries |
+| `base` | 2026.12 |  | Settings, UTF-8 locales, CA certificates, fixes for Tenon's libraries |
 | `bash` | 5.3.20 |  | GNU shell |
 | `binutils` | 2.46 |  | Assembler, linker, ar, nm, objdump |
 | `bison` | 3.8.2 |  | Makes parsers |
