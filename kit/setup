@@ -14,7 +14,7 @@
 # copied there, and the old folder stays as it was underneath. perl, make, openssl and zlib go to /usr, the originals are kept.
 K=`dirname "$0"`; case $K in /*) ;; *) K=`pwd`/$K ;; esac
 SZ=${SIZE:-2048000}; O=/usr/local; F=/MachTen_Folder/LOCAL_FFS; M=$O/bin/mihari
-TL="/MachTen_Folder/Tenon Libraries"
+TL="/MachTen_Folder/Tenon Libraries"; OWN="/MachTen_Folder/Tenon originals"
 die() { echo "setup: $*"; exit 1; }
 [ "`whoami`" = root ] || die "only root can do this"
 
@@ -50,7 +50,7 @@ home() {
 
 # a library of Tenon's. Mac OS keeps the one in use open, and an open file can be moved, but not deleted or moved over: that empties
 # it. So the new one is written and compared in a folder of its own, the old one moves out to "MachTen_Folder:old NAME" and the new one
-# moves in. A second change before a restart makes an "old NAME 2", and what isn't open any more goes at the next change
+# moves in. Tenon's own ones are also in "MachTen_Folder:Tenon originals", for when MachTen doesn't start. A second change before a restart makes an "old NAME 2", and what isn't open any more goes at the next change
 lib() { case $1 in net) N=OTSocketLib; LIB="$TL/Tenon Kernel Libraries/$N" ;; libc) N=libc-yp; LIB="$TL/Tenon Application Libraries/$N" ;; MachTen) N=$1; LIB=/MachTen_Folder/$N ;; *) N=$1; LIB="$TL/Tenon Kernel Libraries/$N" ;; esac; }
 KERNEL="FFSLib MachLib UnixServLib UnixLib MachTen"
 # Tenon's kernel runs wild when these are read, so they have to be gone before it comes back
@@ -100,18 +100,18 @@ inplace() {
 		at($t, $more) unless $same; at(40, head($new)); truncate(A, $f + $n) if $n < $o && $free; close A;
 		my $is = data($ARGV[1]); substr($is, 0, $n) eq $new or die "$ARGV[1]: not as it should be\n"' "$1" "$LIB" "$B/$N" $W && sync
 }
-trim() {  # cut off what an undo left at the end: a program file ends where its last section does (size and place are 16 and 20 into each)
+trim() {  # cut off what an undo left at the end (in a new file: for the same one MachTen remembers how long it was): a program file ends where its last section does (size and place are 16 and 20 into each)
 	perl -e '$n = $ARGV[0]; open(F, "< $n") or exit 1; binmode F; { local $/; $b = <F> } close F; $b =~ /^\0\x05\x16\0/ or exit 1; $d = 0;
 		for (0 .. unpack("n", substr($b, 24, 2)) - 1) { ($i, $o) = unpack("N2", substr($b, 26 + 12 * $_, 12)); ($d, $at) = ($o, 26 + 12 * $_) if $i == 1 }
 		$d && substr($b, $d, 12) eq "Joy!peffpwpc" or exit 1; $e = 0;
 		for (0 .. unpack("n", substr($b, $d + 32, 2)) - 1) { ($l, $p) = unpack("N2", substr($b, $d + 56 + 28 * $_, 8)); $e = $p + $l if $p + $l > $e }
 		exit 0 if $d + $e == length $b; $d + $e < length $b or exit 1;
-		substr($b, $at + 8, 4) = pack("N", $e); open(F, "> $n") or exit 1; binmode F; print F substr($b, 0, $d + $e); close F or exit 1' "$1"
+		substr($b, $at + 8, 4) = pack("N", $e); open(F, "> $n.new") or exit 1; binmode F; print F substr($b, 0, $d + $e); close F && chmod(0755, "$n.new") && rename("$n.new", $n) or exit 1' "$1"
 }
 libback() {
 	lib $1; [ -f "$B/$N" ] || return 1
 	swap "$B/$N"; case $? in 0) ;; 2) die "$N is as it was" ;; *) die "COULD NOT PUT $N BACK. Copy it from $B/$N before you restart MachTen" ;; esac
-	rm "$B/$N"; sync; echo "Tenon's $N is back. It counts from the next start of MachTen."
+	rm "$B/$N"; rm -f "$OWN/$N"; rmdir "$OWN" 2>/dev/null; sync; echo "Tenon's $N is back. It counts from the next start of MachTen."
 }
 
 case $1 in
@@ -132,6 +132,7 @@ net|libc|kernel)
 		lib $l
 		[ -f "$B/$N" ] || { cp "$LIB" "$B/$N" && same "$LIB" "$B/$N"; } || die "could not save the original $N"
 		[ $N = MachTen ] && { trim "$B/$N" || { rm "$B/$N"; die "could not read the original $N"; }; }
+		[ -d "$OWN" ] || mkdir "$OWN"; [ -f "$OWN/$N" ] && same "$B/$N" "$OWN/$N" || { cp "$B/$N" "$OWN/$N" && chmod 755 "$OWN/$N" && same "$B/$N" "$OWN/$N"; } || die "could not put the original $N in $OWN"
 		$X "$B/$N" "$B/fixed" || { same "$LIB" "$B/$N" && rm "$B/$N"; exit 1; }
 		if same "$B/fixed" "$LIB"; then echo "$N has these fixes already"; rm "$B/fixed"; continue; fi
 		swap "$B/fixed"; r=$?; [ $r = 2 ] && { rm "$B/fixed"; exit 1; }; [ $r = 0 ] || { echo "copying went wrong"; same "$LIB" "$B/$N" || libback $l; rm -f "$B/fixed"; exit 1; }

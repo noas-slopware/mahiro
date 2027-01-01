@@ -167,7 +167,7 @@ It takes one program that does this and another one starting at the wrong moment
 
 `tenon-fixes/fix-libc` patches your own copy: `fork` turns the big blocks off for both sides, and one from before it becomes ordinary heap when it's freed. Programs that never fork work as before. The rsync in here is safe without the fix as well, but anything else that forks isn't, Tenon's own programs included.
 
-The fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's file on the Mac disk as `MachTen_Folder:old libc-yp`. If MachTen ever doesn't start, drag it back into `Tenon Application Libraries` as `libc-yp`.
+The fixes count from the next start of MachTen. Tenon's file stays on the Mac disk, in `MachTen_Folder:Tenon originals`. If MachTen ever doesn't start, drag it back into `Tenon Application Libraries` in the Finder and replace the one that's there.
 
 ## What Tenon got wrong in the kernel
 `sh setup kernel` patches your own copies of `UnixLib`, `UnixServLib`, `MachLib`, `FFSLib` and the application `MachTen` itself. The sources are in `tenon-fixes/kernel`, `tenon-fixes/fix-kernel` is the script made from them. `test.c` next to them has about a hundred checks.
@@ -191,7 +191,7 @@ The fixes count from the next start of MachTen. `sh setup libc` leaves Tenon's f
 
 `mv` says "No such file or directory" there although it did rename it: MachTen reports an error for a file that is in use. It counts from the next start, and the aliases still find it. Only do this after `sh setup kernel`. A program can be interrupted in its own code but not in the middle of a function of Tenon's libc, so one that never comes out of such a function still freezes everything. It was tested in an emulator with Mac OS 9.2.2, not on a real Mac yet. If something is odd, take the ending away again.
 
-If MachTen ever doesn't start, the old ones are in `MachTen_Folder` as `old UnixLib` and so on (the one without a number is the one that was running at the first change). They go back into `Tenon Kernel Libraries`, without the `old`. The application is changed in place, because aliases follow a file and not its name.
+Tenon's own ones are in `Tenon originals` here too, and go back into `Tenon Kernel Libraries` the same way. That goes for the application `MachTen` as well, but open it from that folder then: the aliases may still point to the one you replaced.
 
 ## Things that freeze the whole Mac
 There is no memory protection between MachTen and Mac OS.
